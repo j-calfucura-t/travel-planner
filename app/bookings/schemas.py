@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.bookings.transitions import Status
 from app.itinerary.schemas import MoneyOut
 
 AMOUNT_PATTERN = r"^(0|[1-9][0-9]{0,9})\.[0-9]{2}$"
@@ -27,7 +28,7 @@ class BookingRequestIn(BaseModel):
 
 
 class EventOut(BaseModel):
-    status: str
+    status: Status
     observation: str
     at: datetime
     http_status: int | None
@@ -47,7 +48,7 @@ class AttemptOut(BaseModel):
     item_title: str
     offer_id: str
     client_reference: str
-    status: str
+    status: Status
     meaning: str
     next_steps: list[str]
     active: bool

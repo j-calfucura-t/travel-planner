@@ -15,6 +15,9 @@ export type Item = Schemas["ItemOut"];
 export type SearchResponse = Schemas["SearchOut"];
 export type SearchResult = Schemas["ResultOut"];
 export type Category = Schemas["QueryOut"]["category"];
+export type Review = Schemas["ReviewOut"];
+export type Attempt = Schemas["AttemptOut"];
+export type BookingStatus = Attempt["status"];
 
 /** Roles that may change the plan (the API enforces this; the UI only hides controls). */
 export function canEdit(role: string): boolean {

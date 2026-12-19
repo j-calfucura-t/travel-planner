@@ -6,6 +6,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.bookings.transitions import Status as BookingStatus
+
 ExpectedVersion = Field(ge=1, strict=True)
 
 
@@ -32,7 +34,7 @@ class ItemBookingOut(BaseModel):
     """The item's most recent booking attempt (details under /bookings)."""
 
     attempt_id: uuid.UUID
-    status: str
+    status: BookingStatus
     active: bool
     booked_price: MoneyOut
 

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { ApiError, api } from "../api/client";
+import { BookingsTab } from "../bookings/BookingsTab";
 import type { Trip } from "../api/types";
 import { TABS, hrefFor, type Tab } from "../router";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -61,6 +62,8 @@ export function TripPage({ tripId, tab }: { tripId: string; tab: Tab }) {
         <MembersTab trip={t} />
       ) : tab === "search" ? (
         <SearchTab trip={t} />
+      ) : tab === "bookings" ? (
+        <BookingsTab trip={t} />
       ) : (
         <p>This tab is not built yet.</p>
       )}

@@ -190,6 +190,18 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "requesting",
+              "pending",
+              "confirmed",
+              "failed",
+              "rejected_changed",
+              "rejected_unavailable",
+              "not_accepted",
+              "failed_request",
+              "unknown",
+              "unresolved"
+            ],
             "title": "Status",
             "type": "string"
           },
@@ -617,6 +629,18 @@
             "title": "Provider Request Id"
           },
           "status": {
+            "enum": [
+              "requesting",
+              "pending",
+              "confirmed",
+              "failed",
+              "rejected_changed",
+              "rejected_unavailable",
+              "not_accepted",
+              "failed_request",
+              "unknown",
+              "unresolved"
+            ],
             "title": "Status",
             "type": "string"
           }
@@ -692,6 +716,18 @@
             "$ref": "#/components/schemas/MoneyOut"
           },
           "status": {
+            "enum": [
+              "requesting",
+              "pending",
+              "confirmed",
+              "failed",
+              "rejected_changed",
+              "rejected_unavailable",
+              "not_accepted",
+              "failed_request",
+              "unknown",
+              "unresolved"
+            ],
             "title": "Status",
             "type": "string"
           }
