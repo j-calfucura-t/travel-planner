@@ -7,7 +7,6 @@ transaction; (C) record what the provider said as a new event and schedule any f
 
 import logging
 import uuid
-from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -18,6 +17,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.bookings.models import BookingAttempt, BookingEvent, BookingWork
+from app.bookings.queries import booked_price, history_by_attempt
 from app.bookings.schemas import (
     AttemptOut,
     BookingRequestIn,
@@ -67,20 +67,6 @@ def _money(value: Decimal) -> MoneyOut:
 # --- Reading ------------------------------------------------------------------------------
 
 
-def _events_by_attempt(
-    session: Session, attempt_ids: Sequence[uuid.UUID]
-) -> dict[uuid.UUID, list[BookingEvent]]:
-    rows = session.scalars(
-        select(BookingEvent)
-        .where(BookingEvent.attempt_id.in_(attempt_ids))
-        .order_by(BookingEvent.attempt_id, BookingEvent.id)
-    )
-    grouped: dict[uuid.UUID, list[BookingEvent]] = defaultdict(list)
-    for event in rows:
-        grouped[event.attempt_id].append(event)
-    return grouped
-
-
 def current_status(session: Session, attempt_id: uuid.UUID) -> str:
     status = session.scalar(
         select(BookingEvent.status)
@@ -96,9 +82,6 @@ def _attempt_view(attempt: BookingAttempt, history: list[BookingEvent]) -> Attem
     latest = history[-1]
     accepted = [e for e in history if e.provider_booking is not None]
     failed = [e for e in history if e.failure_code is not None]
-    booked_price = attempt.expected_price
-    if accepted:
-        booked_price = Decimal(accepted[-1].provider_booking["offer"]["price"]["amount"])  # type: ignore[index]
     return AttemptOut(
         id=attempt.id,
         trip_id=attempt.trip_id,
@@ -112,7 +95,7 @@ def _attempt_view(attempt: BookingAttempt, history: list[BookingEvent]) -> Attem
         active=latest.status in ACTIVE,
         expected_revision=attempt.expected_revision,
         expected_price=_money(attempt.expected_price),
-        booked_price=_money(booked_price),
+        booked_price=_money(booked_price(attempt, history)),
         provider_booking_id=accepted[-1].provider_booking_id if accepted else None,
         accepted_offer=accepted[0].provider_booking["offer"] if accepted else None,  # type: ignore[index]
         failure=(
@@ -138,7 +121,7 @@ def _attempt_view(attempt: BookingAttempt, history: list[BookingEvent]) -> Attem
 
 
 def attempt_views(session: Session, attempts: Sequence[BookingAttempt]) -> list[AttemptOut]:
-    history = _events_by_attempt(session, [a.id for a in attempts])
+    history = history_by_attempt(session, [a.id for a in attempts])
     return [_attempt_view(a, history[a.id]) for a in attempts]
 
 

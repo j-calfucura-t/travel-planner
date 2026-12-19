@@ -8,6 +8,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.bookings.queries import ItemBooking, has_active_attempt, latest_by_item
 from app.errors import AppError, not_found
 from app.itinerary.checks import RULES, DestinationWindow, ItemFacts, TripFacts, find_issues
 from app.itinerary.models import ItineraryItem
@@ -15,6 +16,7 @@ from app.itinerary.schemas import (
     BudgetLineOut,
     BudgetOut,
     IssueOut,
+    ItemBookingOut,
     ItemOut,
     ItineraryOut,
     MoneyOut,
@@ -55,7 +57,7 @@ def _items(session: Session, trip_id: uuid.UUID) -> list[ItineraryItem]:
     )
 
 
-def _item_view(item: ItineraryItem) -> ItemOut:
+def _item_view(item: ItineraryItem, booking: ItemBooking | None) -> ItemOut:
     return ItemOut(
         id=item.id,
         position=item.position,
@@ -76,10 +78,20 @@ def _item_view(item: ItineraryItem) -> ItemOut:
         offer=item.offer_snapshot,
         added_by=item.added_by,
         added_at=item.added_at,
+        booking=(
+            ItemBookingOut(
+                attempt_id=booking.attempt_id,
+                status=booking.status,
+                active=booking.active,
+                booked_price=MoneyOut(amount=_money(booking.booked_price)),
+            )
+            if booking
+            else None
+        ),
     )
 
 
-def _item_facts(item: ItineraryItem) -> ItemFacts:
+def _item_facts(item: ItineraryItem, booking: ItemBooking | None) -> ItemFacts:
     return ItemFacts(
         item_id=str(item.id),
         category=item.category,
@@ -91,7 +103,7 @@ def _item_facts(item: ItineraryItem) -> ItemFacts:
         travelers=item.travelers,
         valid_until=item.valid_until,
         available=item.available,
-        booked=False,  # bookings arrive with the booking module
+        booked=booking is not None and booking.active,  # in flight or confirmed
     )
 
 
@@ -109,8 +121,11 @@ def _trip_facts(trip: Trip) -> TripFacts:
 def itinerary_view(session: Session, trip_id: uuid.UUID) -> ItineraryOut:
     trip = load_trip(session, trip_id)
     items = _items(session, trip_id)
+    bookings = latest_by_item(session, trip_id)
     now = _now()
-    issues = find_issues(_trip_facts(trip), [_item_facts(i) for i in items], now)
+    issues = find_issues(
+        _trip_facts(trip), [_item_facts(i, bookings.get(i.id)) for i in items], now
+    )
     summary = summarize(
         [
             CostItem(
@@ -118,6 +133,8 @@ def itinerary_view(session: Session, trip_id: uuid.UUID) -> ItineraryOut:
                 title=i.title,
                 estimate=i.price,
                 quote_expired=i.valid_until <= now,
+                booking_state=bookings[i.id].status if i.id in bookings else "none",
+                booked_price=bookings[i.id].booked_price if i.id in bookings else None,
             )
             for i in items
         ],
@@ -127,7 +144,7 @@ def itinerary_view(session: Session, trip_id: uuid.UUID) -> ItineraryOut:
     return ItineraryOut(
         trip_id=trip.id,
         version=trip.version,
-        items=[_item_view(i) for i in items],
+        items=[_item_view(i, bookings.get(i.id)) for i in items],
         issues=[
             IssueOut(
                 code=issue.code,
@@ -253,11 +270,26 @@ def remove_item(
     session: Session, trip_id: uuid.UUID, item_id: uuid.UUID, expected_version: int
 ) -> ItineraryOut:
     bump_version(session, trip_id, expected_version, lambda: _current(session, trip_id))
-    items = _items(session, trip_id)
-    target = next((i for i in items if i.id == item_id), None)
+    # Lock the item like a booking request does: a booking and a removal of the same item
+    # are serialized, so a booked item is never removed and a removed item never booked.
+    target = session.scalar(
+        select(ItineraryItem)
+        .where(ItineraryItem.id == item_id, ItineraryItem.trip_id == trip_id)
+        .with_for_update()
+    )
     if target is None:
         session.rollback()
         raise not_found("Itinerary item")
+    if has_active_attempt(session, item_id):
+        session.rollback()
+        raise AppError(
+            409,
+            "BOOKING_ACTIVE",
+            "This option has a booking that is confirmed or still being resolved, so it cannot "
+            "be removed. Its booking stays visible under Bookings.",
+            extra={"current": _current(session, trip_id)},
+        )
+    items = _items(session, trip_id)
     session.delete(target)
     for position, item in enumerate(i for i in items if i.id != item_id):
         item.position = position

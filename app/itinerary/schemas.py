@@ -28,6 +28,15 @@ class MoneyOut(BaseModel):
     currency: Literal["USD"] = "USD"
 
 
+class ItemBookingOut(BaseModel):
+    """The item's most recent booking attempt (details under /bookings)."""
+
+    attempt_id: uuid.UUID
+    status: str
+    active: bool
+    booked_price: MoneyOut
+
+
 class ItemOut(BaseModel):
     id: uuid.UUID
     position: int
@@ -48,6 +57,7 @@ class ItemOut(BaseModel):
     offer: dict[str, Any]  # the provider's response, exactly as received when added
     added_by: uuid.UUID
     added_at: datetime
+    booking: ItemBookingOut | None = None
 
 
 class IssueOut(BaseModel):
