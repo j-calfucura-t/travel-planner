@@ -1,0 +1,42 @@
+name: travel-planner
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-travel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-travel}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-travel}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  provider-mock:
+    build: .
+    command: ["uvicorn", "provider_mock.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "4010"]
+    environment:
+      MOCK_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-travel}:${POSTGRES_PASSWORD:-travel}@postgres:5432/provider
+      MOCK_TOKENS: ${MOCK_TOKENS:-travel-demo-token:app,other-demo-token:other}
+      MOCK_CONTROL_ENABLED: ${MOCK_CONTROL_ENABLED:-true}
+      MOCK_CONTROL_TOKEN: ${MOCK_CONTROL_TOKEN:-control-demo-token}
+      MOCK_QUOTE_VALIDITY_SECONDS: ${MOCK_QUOTE_VALIDITY_SECONDS:-900}
+      MOCK_SUPPLIER_TIMEOUT_MS: ${MOCK_SUPPLIER_TIMEOUT_MS:-2000}
+    ports:
+      - "${MOCK_HOST_PORT:-4010}:4010"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4010/healthz', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
