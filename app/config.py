@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field(
         default="", validation_alias=AliasChoices("gemini_api_key", "GEMINI_API_KEY")
     )
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     assistant_max_steps: int = 6
     assistant_timeout_seconds: float = 60.0
 
