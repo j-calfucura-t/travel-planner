@@ -51,6 +51,8 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 timeout = 60
+# An ignored SQLAlchemy option (e.g. isolation level) must fail loudly, not warn.
+filterwarnings = ["error::sqlalchemy.exc.SAWarning"]
 markers = [
     "integration: needs Postgres (and live servers)",
     "llm: needs a real model API key; excluded by default",

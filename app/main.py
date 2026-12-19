@@ -22,6 +22,7 @@ from app.auth.deps import require_csrf_header
 from app.bookings import api as bookings_api
 from app.config import Settings
 from app.db import make_engine, make_session_factory
+from app.documents import api as documents_api
 from app.errors import AppError, error_response
 from app.itinerary import api as itinerary_api
 from app.providers.deps import make_provider_client
@@ -124,6 +125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(itinerary_api.router)
     app.include_router(bookings_api.router)
     app.include_router(search_api.router)
+    app.include_router(documents_api.router)
     if settings.dev_login_enabled:
         app.include_router(auth_api.dev_login_router)
     return app

@@ -39,6 +39,7 @@ class Ctx:
     item_revision: str
     booked_item_id: str  # selected and booked
     attempt_id: str
+    document_id: str
     user_ids: dict[str, str]
 
 
@@ -130,6 +131,16 @@ EXPECTED: dict[tuple[str, str], Call] = {
             "params": {"category": "accommodation", "destination": 0},
         },
     ),
+    # ctx already requested a document for this exact state, so a new request returns it (200).
+    ("POST", "/api/trips/{trip_id}/documents"): Call(
+        "editor", 200, lambda c: {"url": f"/trips/{c.trip_id}/documents"}
+    ),
+    ("GET", "/api/trips/{trip_id}/documents"): Call(
+        "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/documents"}
+    ),
+    ("GET", "/api/trips/{trip_id}/documents/{document_id}"): Call(
+        "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/documents/{c.document_id}"}
+    ),
 }
 ROUTES = sorted(EXPECTED)
 
@@ -182,6 +193,8 @@ def ctx(as_user: UserClientFactory, user_ids: dict[str, str], control: httpx.Cli
     booked = book_reviewed(ben, planned.trip_id, booked_item_id)
     assert booked.status_code == 201, booked.text
     revision = review(ben, planned.trip_id, planned.item_id)["current"]["revision"]
+    document = ben.post(f"/trips/{planned.trip_id}/documents")
+    assert document.status_code == 202, document.text
     return Ctx(
         planned.trip_id,
         version,
@@ -189,6 +202,7 @@ def ctx(as_user: UserClientFactory, user_ids: dict[str, str], control: httpx.Cli
         revision,
         booked_item_id,
         booked.json()["id"],
+        document.json()["id"],
         user_ids,
     )
 
@@ -197,11 +211,13 @@ def _snapshot(organizer: httpx.Client, trip_id: str) -> Any:
     trip = organizer.get(f"/trips/{trip_id}").json()
     itinerary = organizer.get(f"/trips/{trip_id}/itinerary").json()
     bookings = organizer.get(f"/trips/{trip_id}/bookings").json()
+    documents = organizer.get(f"/trips/{trip_id}/documents").json()
     return (
         trip["version"],
         trip["members"],
         [i["id"] for i in itinerary["items"]],
         [(b["id"], b["status"]) for b in bookings],
+        [d["id"] for d in documents],
     )
 
 
