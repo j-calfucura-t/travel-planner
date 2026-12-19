@@ -20,6 +20,7 @@ from app.auth.deps import require_csrf_header
 from app.config import Settings
 from app.db import make_engine, make_session_factory
 from app.errors import AppError, error_response
+from app.trips import api as trips_api
 
 log = logging.getLogger("app")
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ready", "migrations": "at_head"}
 
     app.include_router(auth_api.router)
+    app.include_router(trips_api.router)
     if settings.dev_login_enabled:
         app.include_router(auth_api.dev_login_router)
     return app

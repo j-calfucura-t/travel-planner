@@ -39,10 +39,12 @@ Format: **topic** — ambiguity → interpretation (where enforced / tested).
 - **Booking-level faults** — `/_control/operations/{operationId}` uses the contract's operationIds; `commit_then_reset` and `commit_then_hang` apply to `createBooking` only.
 
 ## Product (prd.md)
-- **Participants** — added by selecting seeded test identities; no invitations. The creator is the single organizer; the organizer cannot be removed or demoted.
-- **Who edits what** — organizer edits trip fields (destinations, dates, travelers, origin, budget) and members; editors edit the itinerary, request bookings and generate documents. Trip fields and itinerary share one `version`; booking and document status changes do not bump it.
+- **Participants** — added by selecting seeded test identities (ana, ben, cai, dev); no invitations. The creator is the single organizer; the organizer cannot be removed or demoted (409 `CANNOT_CHANGE_ORGANIZER`). _(tests/trips/test_members.py)_
+- **Who edits what** — organizer edits trip fields (destinations, dates, travelers, origin, budget) and members; editors edit the itinerary, request bookings and generate documents. Trip fields and itinerary share one `version`; member changes and booking/document status changes do not bump it. _(test_member_changes_do_not_bump_trip_version)_
+- **403 vs 404** — a nonmember gets 404, identical to a trip that does not exist; a member without the required role gets 403 (they already know the trip exists). _(test_only_the_organizer_manages_members, permission matrix)_
+- **Sessions** — dev "log in as" only when `APP_DEV_LOGIN_ENABLED`; signed stateless cookie valid 12 h, no refresh. Logout deletes the cookie; a copied token stays valid until it expires (no server-side revocation list). _(tests/auth/test_auth.py)_
 - **Travelers and origin** — the PRD lists destinations, dates and budget only, but provider search requires `travelers` and (for transport) `origin` → trips also record a party size (1–20) and a home origin. Transport between destinations uses the previous destination as origin. Changing travelers flags existing items as mismatched.
-- **Dates** — each destination has its own date window; the last date is the departure day (so a stay checking out that day fits the search window).
+- **Dates** — each destination has its own date window; the last date is the departure day (so a stay checking out that day fits the search window). Windows are in order and may share only the travel day (one destination's `ends_on` = the next one's `starts_on`); the trip runs from the first `starts_on` to the last `ends_on`. Up to 10 destinations. _(test_invalid_input_returns_actionable_422_and_saves_nothing)_
 - **Schedule conflicts** — simplified rules: overlapping time ranges among activities, accommodation gaps/overlaps within trip dates, transport arriving after an item at the destination starts. Times compared as instants (offsets respected).
 - **Multiple destinations** — supported as an ordered list; search runs per destination; no route optimization.
 - **Removing a booked item** — an itinerary item with a pending, unknown or confirmed booking cannot be removed (409 with explanation); the booking stays visible.
@@ -52,4 +54,4 @@ Format: **topic** — ambiguity → interpretation (where enforced / tested).
 
 ## Open questions
 - **Deadline length** — plan assumes 2 working days; a third day, if available, goes to presentation.
-- **Toolchain** — `uv` and `node` are not installed on the dev machine (only Docker). Install them, or run all `make` targets inside containers?
+- ~~Toolchain~~ — resolved: `uv` (user install) and `make` installed locally; Postgres runs in Docker. `node` still needed for the frontend.
