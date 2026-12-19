@@ -1,0 +1,208 @@
+"""Every trip-scoped route: declared role, enforced role, and no existence leak to outsiders.
+
+EXPECTED is the single source of truth. A new {trip_id} route fails
+test_every_trip_route_declares_a_role until it is added here with its minimum role.
+"""
+
+import importlib
+import pkgutil
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import APIRouter
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute
+
+import app
+from app.config import Settings as AppSettings
+from app.main import create_app
+from tests.support.app_server import UserClientFactory
+from tests.support.trips import add_member, create_trip
+
+pytestmark = pytest.mark.integration
+
+RANK = {"viewer": 1, "editor": 2, "organizer": 3}
+ROLE_OF = {"ana": "organizer", "ben": "editor", "cai": "viewer"}  # dev is an outsider
+SUCCESS = {"GET": 200, "POST": 201, "PATCH": 200, "PUT": 200, "DELETE": 200}
+
+
+@dataclass(frozen=True)
+class Ctx:
+    trip_id: str
+    version: int
+    item_id: str
+    user_ids: dict[str, str]
+
+
+@dataclass(frozen=True)
+class Call:
+    role: str
+    success: int
+    build: Callable[[Ctx], dict[str, Any]]  # httpx request kwargs: url plus json/params
+
+
+EXPECTED: dict[tuple[str, str], Call] = {
+    ("GET", "/api/trips/{trip_id}"): Call("viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}"}),
+    ("PATCH", "/api/trips/{trip_id}"): Call(
+        "organizer",
+        200,
+        lambda c: {
+            "url": f"/trips/{c.trip_id}",
+            "json": {"expected_version": c.version, "name": "Renamed"},
+        },
+    ),
+    ("PUT", "/api/trips/{trip_id}/members/{user_id}"): Call(
+        "organizer",
+        200,
+        lambda c: {
+            "url": f"/trips/{c.trip_id}/members/{c.user_ids['dev']}",
+            "json": {"role": "viewer"},
+        },
+    ),
+    ("DELETE", "/api/trips/{trip_id}/members/{user_id}"): Call(
+        "organizer", 204, lambda c: {"url": f"/trips/{c.trip_id}/members/{c.user_ids['cai']}"}
+    ),
+    ("GET", "/api/trips/{trip_id}/itinerary"): Call(
+        "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/itinerary"}
+    ),
+    ("POST", "/api/trips/{trip_id}/itinerary/items"): Call(
+        "editor",
+        201,
+        lambda c: {
+            "url": f"/trips/{c.trip_id}/itinerary/items",
+            "json": {"expected_version": c.version, "offer_id": "act-lis-tram-p2"},
+        },
+    ),
+    ("DELETE", "/api/trips/{trip_id}/itinerary/items/{item_id}"): Call(
+        "editor",
+        200,
+        lambda c: {
+            "url": f"/trips/{c.trip_id}/itinerary/items/{c.item_id}",
+            "params": {"expected_version": c.version},
+        },
+    ),
+    ("PUT", "/api/trips/{trip_id}/itinerary/order"): Call(
+        "editor",
+        200,
+        lambda c: {
+            "url": f"/trips/{c.trip_id}/itinerary/order",
+            "json": {"expected_version": c.version, "item_ids": [c.item_id]},
+        },
+    ),
+}
+ROUTES = sorted(EXPECTED)
+
+
+def _declared_roles(dependant: Dependant) -> list[str]:
+    found: list[str] = []
+    for dep in dependant.dependencies:
+        role = getattr(dep.call, "min_role", None)
+        if role is not None:
+            found.append(role)
+        found.extend(_declared_roles(dep))
+    return found
+
+
+def _api_routes() -> dict[tuple[str, str], APIRoute]:
+    """Every APIRoute defined in an app.<module>.api router (public FastAPI objects only)."""
+    routes: dict[tuple[str, str], APIRoute] = {}
+    for info in pkgutil.walk_packages(app.__path__, "app."):
+        if not info.name.endswith(".api"):
+            continue
+        module = importlib.import_module(info.name)
+        for value in vars(module).values():
+            if isinstance(value, APIRouter):
+                for route in value.routes:
+                    if isinstance(route, APIRoute):
+                        routes.update({(m, route.path): route for m in route.methods})
+    return routes
+
+
+def test_every_trip_route_declares_a_role(app_settings: AppSettings) -> None:
+    mounted = {
+        (method.upper(), path)
+        for path, operations in create_app(app_settings).openapi()["paths"].items()
+        if "{trip_id}" in path
+        for method in operations
+    }
+    defined = _api_routes()
+
+    assert mounted == set(EXPECTED), "add new trip routes to EXPECTED with their role"
+    for key in mounted:
+        roles = _declared_roles(defined[key].dependant)
+        assert roles == [EXPECTED[key].role], f"{key} declares {roles}"
+
+
+@pytest.fixture
+def ctx(as_user: UserClientFactory, user_ids: dict[str, str], control: httpx.Client) -> Ctx:
+    ana = as_user("ana")
+    trip = create_trip(ana)
+    add_member(ana, trip["id"], user_ids["ben"], "editor")
+    add_member(ana, trip["id"], user_ids["cai"], "viewer")
+    added = as_user("ben").post(
+        f"/trips/{trip['id']}/itinerary/items",
+        json={"expected_version": 1, "offer_id": "htl-lis-central-p2"},
+    )
+    assert added.status_code == 201, added.text
+    body = added.json()
+    return Ctx(trip["id"], body["version"], body["items"][0]["id"], user_ids)
+
+
+def _snapshot(organizer: httpx.Client, trip_id: str) -> Any:
+    trip = organizer.get(f"/trips/{trip_id}").json()
+    itinerary = organizer.get(f"/trips/{trip_id}/itinerary").json()
+    return trip["version"], trip["members"], [i["id"] for i in itinerary["items"]]
+
+
+@pytest.mark.parametrize("handle", ["ana", "ben", "cai", "dev"])
+@pytest.mark.parametrize("route", ROUTES, ids=lambda r: f"{r[0]} {r[1]}")
+def test_permission_matrix(
+    as_user: UserClientFactory, ctx: Ctx, route: tuple[str, str], handle: str
+) -> None:
+    call = EXPECTED[route]
+    method = route[0]
+    role = ROLE_OF.get(handle)
+    before = _snapshot(as_user("ana"), ctx.trip_id)
+
+    response = as_user(handle).request(method, **call.build(ctx))
+
+    if role is None:
+        assert response.status_code == 404, response.text
+    elif RANK[role] < RANK[call.role]:
+        assert response.status_code == 403, response.text
+        assert response.json()["error"]["code"] == "FORBIDDEN"
+    else:
+        assert response.status_code == call.success, response.text
+        return
+    assert _snapshot(as_user("ana"), ctx.trip_id) == before  # a refused call changes nothing
+
+
+def _without_request_id(response: httpx.Response) -> tuple[int, Any]:
+    body = response.json()
+    body.pop("request_id", None)
+    return response.status_code, body
+
+
+@pytest.mark.parametrize("route", ROUTES, ids=lambda r: f"{r[0]} {r[1]}")
+def test_nonmember_and_missing_trip_are_indistinguishable(
+    as_user: UserClientFactory, ctx: Ctx, route: tuple[str, str]
+) -> None:
+    call = EXPECTED[route]
+    missing = Ctx(str(uuid.uuid4()), ctx.version, ctx.item_id, ctx.user_ids)
+
+    outsider = as_user("dev").request(route[0], **call.build(ctx))
+    nonexistent = as_user("dev").request(route[0], **call.build(missing))
+
+    assert outsider.status_code == 404
+    assert _without_request_id(outsider) == _without_request_id(nonexistent)
+
+
+@pytest.mark.parametrize("route", ROUTES, ids=lambda r: f"{r[0]} {r[1]}")
+def test_anonymous_requests_are_401(anon: httpx.Client, ctx: Ctx, route: tuple[str, str]) -> None:
+    response = anon.request(route[0], **EXPECTED[route].build(ctx))
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "NOT_AUTHENTICATED"
