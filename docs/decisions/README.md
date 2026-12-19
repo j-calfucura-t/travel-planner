@@ -12,12 +12,13 @@ One file per decision, numbered, never rewritten once accepted (supersede instea
 | 0005 | [Optimistic concurrency on a single trip version](0005-single-trip-version.md) | accepted | One `trips.version` for trip fields + itinerary; conditional UPDATE, 409 with current state |
 | 0006 | [Signed cookie session with a CSRF header](0006-cookie-session-csrf.md) | accepted | itsdangerous-signed HttpOnly SameSite=Strict cookie, 12 h; writes need `X-Requested-With` |
 | 0007 | [One trip authorization dependency, proven by a route matrix](0007-single-authorization-dependency.md) | accepted | `require_trip_role`: 404 nonmember, 403 below role; matrix test over every `{trip_id}` route |
+| 0008 | [Booking state machine, outcome mapping and reconciliation](0008-booking-state-machine-and-reconciliation.md) | accepted | Status moves only on evidence; uncertain attempts: by-reference first, then same-key replay; unresolved, never failed |
+| 0009 | [Append-only booking history; status is the latest event](0009-append-only-booking-history.md) | accepted | Triggers reject UPDATE/DELETE on attempts and events; only `booking_work` is mutable |
+| 0010 | [One active booking attempt per item, by locking the item row](0010-one-active-attempt-per-item.md) | accepted | Request and removal lock the item row; second request gets the existing attempt |
+| 0011 | [One worker process; leased SKIP LOCKED sweeps per table](0011-worker-loop-with-leases.md) | accepted | `python -m app.worker`; lease, call outside transactions, apply; crashed leases expire |
 
 ## Expected ADRs (from docs/plan.md — create as each is implemented)
 - Modular monolith + separate provider mock process
-- Worker loops with SKIP LOCKED per table instead of a broker or generic job queue
-- Booking state machine, provider outcome mapping, unknown outcome and sweep reconciliation
-- One active booking attempt per itinerary item (app-level duplicate prevention)
 - Document snapshot, dedupe by snapshot hash, atomic "ready"
 - trip_events outbox + SSE as hints, refetch on reconnect
 - Bearer token for MCP (browser cookie session: 0006)
