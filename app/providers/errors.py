@@ -2,7 +2,9 @@
 
 from typing import Literal
 
-UnavailableReason = Literal["timeout", "unavailable", "rate_limited", "auth", "malformed"]
+UnavailableReason = Literal[
+    "timeout", "unavailable", "rate_limited", "auth", "malformed", "bad_request"
+]
 
 
 class ProviderError(Exception):

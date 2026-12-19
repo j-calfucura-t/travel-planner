@@ -6,10 +6,10 @@ Failures are logged with the HTTP status, the provider's error code and its requ
 
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import TracebackType
-from typing import Self
+from typing import Any, Self
 from urllib.parse import quote
 
 import httpx
@@ -24,7 +24,14 @@ from app.providers.outcomes import (
     BookingUnknown,
     CreateOutcome,
 )
-from app.providers.schemas import Booking, BookingResult, Error, Offer, OfferResult
+from app.providers.schemas import (
+    Booking,
+    BookingResult,
+    Error,
+    Offer,
+    OfferResult,
+    SearchResult,
+)
 
 log = logging.getLogger("app.providers")
 MAX_RETRY_AFTER_SECONDS = 60  # never ask users to wait longer than this, whatever the header says
@@ -126,8 +133,14 @@ class ProviderClient:
         )
 
     def _get(self, path: str) -> httpx.Response:
+        return self._request("GET", path)
+
+    def _request(
+        self, method: str, path: str, json_body: dict[str, Any] | None = None
+    ) -> httpx.Response:
+        """A read-like call: 200 or a domain error. (createBooking has its own mapping.)"""
         try:
-            response = self._http.get(path)
+            response = self._http.request(method, path, json=json_body)
         except httpx.TimeoutException as exc:
             raise self._fail(path, "timeout", None, str(exc) or type(exc).__name__) from exc
         except httpx.HTTPError as exc:
@@ -144,7 +157,37 @@ class ProviderClient:
             raise self._fail(path, "rate_limited", response, "HTTP 429")
         if status in (401, 403):
             raise self._fail(path, "auth", response, f"HTTP {status}")
+        if status == 400:  # we built the request, so this is our bug
+            raise self._fail(path, "bad_request", response, "HTTP 400")
         raise self._fail(path, "unavailable", response, f"HTTP {status}")
+
+    def search_offers(
+        self,
+        *,
+        category: str,
+        destination: str,
+        starts_on: date,
+        ends_on: date,
+        travelers: int,
+        origin: str | None = None,
+    ) -> SearchResult:
+        """POST /offers/search. 200 (complete, partial or empty) returns the parsed result;
+        no successful supplier (503/429), a timeout or an off-contract body raises."""
+        path = "/offers/search"
+        body: dict[str, Any] = {
+            "category": category,
+            "destination": destination,
+            "startsOn": starts_on.isoformat(),
+            "endsOn": ends_on.isoformat(),
+            "travelers": travelers,
+        }
+        if origin is not None:  # never send nulls: absent fields are omitted
+            body["origin"] = origin
+        response = self._request("POST", path, body)
+        try:
+            return SearchResult.model_validate_json(response.content)
+        except ValidationError as exc:
+            raise self._fail(path, "malformed", response, str(exc)) from exc
 
     def _booking(self, path: str, response: httpx.Response, reference: str | None) -> BookingResult:
         try:

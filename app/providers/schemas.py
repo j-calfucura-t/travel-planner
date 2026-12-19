@@ -88,6 +88,28 @@ class BookingResult(BaseModel):
     raw: dict[str, object]
 
 
+class SupplierWarning(Contract):
+    provider_id: Annotated[str, Field(alias="providerId", min_length=1)]
+    code: Literal["PROVIDER_UNAVAILABLE", "PROVIDER_TIMEOUT", "RATE_LIMITED"]
+    message: Annotated[str, Field(min_length=1)]
+
+
+class SearchResult(Contract):
+    """The contract's SearchResponse. partial is true exactly when some supplier failed (and
+    one warning per failed supplier is present); a complete search has no warnings."""
+
+    offers: list[Offer]
+    partial: Annotated[bool, Field(strict=True)]
+    warnings: list[SupplierWarning]
+    searched_at: DateTime = Field(alias="searchedAt")
+
+    @model_validator(mode="after")
+    def _partial_matches_warnings(self) -> Self:
+        if self.partial != bool(self.warnings):
+            raise ValueError("partial must be true exactly when warnings are present")
+        return self
+
+
 class Error(BaseModel):
     """The contract's Error body. Parsed leniently: it is used for diagnostics and to tell a
     provider 404 from someone else's 404."""
