@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ApiError, api } from "../api/client";
 import { BookingsTab } from "../bookings/BookingsTab";
+import { DocumentsTab } from "../documents/DocumentsTab";
+import { LiveStatus, useTripEvents } from "../events/useTripEvents";
 import type { Trip } from "../api/types";
 import { TABS, hrefFor, type Tab } from "../router";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -36,13 +38,19 @@ export function TripPage({ tripId, tab }: { tripId: string; tab: Tab }) {
     return <ErrorNotice error={trip.error} />;
   }
 
-  const t = trip.data;
+  return <TripView trip={trip.data} tab={tab} />;
+}
+
+/** Rendered only once the trip loaded (so only members open the live stream). */
+function TripView({ trip: t, tab }: { trip: Trip; tab: Tab }) {
+  const live = useTripEvents(t.id);
+  const tripId = t.id;
   return (
     <section>
       <h2>{t.name}</h2>
       <p>
         {t.origin} · {t.travelers} traveler{t.travelers === 1 ? "" : "s"} · {t.starts_on} →{" "}
-        {t.ends_on} · you are <strong>{t.my_role}</strong>
+        {t.ends_on} · you are <strong>{t.my_role}</strong> · <LiveStatus state={live} />
       </p>
       <nav role="tablist" className="tabs">
         {TABS.map((name) => (
@@ -64,6 +72,8 @@ export function TripPage({ tripId, tab }: { tripId: string; tab: Tab }) {
         <SearchTab trip={t} />
       ) : tab === "bookings" ? (
         <BookingsTab trip={t} />
+      ) : tab === "documents" ? (
+        <DocumentsTab trip={t} />
       ) : (
         <p>This tab is not built yet.</p>
       )}

@@ -27,3 +27,6 @@ ol li { margin-bottom: 0.5rem; }
 .attempt.uncertain, .uncertain { border-color: #b45309; background: #fffbeb; }
 .uncertain { border-left: 4px solid #b45309; padding: 0.5rem; }
 .panel { border: 1px solid #ddd; padding: 0.75rem; margin: 0.75rem 0; }
+.live.live { color: #166534; }
+.live.reconnecting, .live.connecting { color: #b45309; }
+.live.revoked { color: #b91c1c; }
