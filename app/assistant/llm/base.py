@@ -20,6 +20,9 @@ class ToolCall:
     id: str
     name: str
     arguments: dict[str, Any]
+    # Provider-opaque bytes that must go back with this call on the next turn
+    # (Gemini's thought_signature). Never inspected.
+    signature: bytes | None = None
 
 
 @dataclass(frozen=True)

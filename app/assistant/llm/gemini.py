@@ -46,7 +46,10 @@ def to_contents(messages: list[Message]) -> list[types.Content]:
         elif m.role == "assistant":
             parts = [types.Part.from_text(text=m.text)] if m.text else []
             parts += [
-                types.Part(function_call=types.FunctionCall(id=c.id, name=c.name, args=c.arguments))
+                types.Part(
+                    function_call=types.FunctionCall(id=c.id, name=c.name, args=c.arguments),
+                    thought_signature=c.signature,
+                )
                 for c in m.tool_calls
             ]
             contents.append(types.Content(role="model", parts=parts))
@@ -57,6 +60,33 @@ def to_contents(messages: list[Message]) -> list[types.Content]:
             )
             contents.append(types.Content(role="user", parts=[part]))
     return contents
+
+
+def reply_from(response: types.GenerateContentResponse) -> Reply:
+    # Read function calls from the parts, not response.function_calls: the part also carries
+    # the thought_signature that Gemini 3 requires back on the next turn.
+    parts = []
+    if response.candidates and response.candidates[0].content:
+        parts = response.candidates[0].content.parts or []
+    calls = tuple(
+        ToolCall(
+            p.function_call.id or f"call-{uuid.uuid4().hex[:8]}",
+            p.function_call.name or "",
+            dict(p.function_call.args or {}),
+            signature=p.thought_signature,
+        )
+        for p in parts
+        if p.function_call
+    )
+    usage = response.usage_metadata
+    return Reply(
+        text=None if calls else (response.text or ""),
+        tool_calls=calls,
+        usage=Usage(
+            (usage.prompt_token_count or 0) if usage else 0,
+            (usage.candidates_token_count or 0) if usage else 0,
+        ),
+    )
 
 
 class GeminiLLM:
@@ -103,16 +133,4 @@ class GeminiLLM:
             raise LLMError(
                 "unavailable", f"The model could not be reached ({type(exc).__name__})."
             ) from exc
-        calls = tuple(
-            ToolCall(c.id or f"call-{uuid.uuid4().hex[:8]}", c.name or "", dict(c.args or {}))
-            for c in (response.function_calls or [])
-        )
-        usage = response.usage_metadata
-        return Reply(
-            text=None if calls else (response.text or ""),
-            tool_calls=calls,
-            usage=Usage(
-                (usage.prompt_token_count or 0) if usage else 0,
-                (usage.candidates_token_count or 0) if usage else 0,
-            ),
-        )
+        return reply_from(response)

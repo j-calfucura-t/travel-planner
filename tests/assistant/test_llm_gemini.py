@@ -1,7 +1,9 @@
 """The Gemini adapter's pure parts: schema conversion and message mapping (no network)."""
 
+from google.genai import types
+
 from app.assistant.llm.base import Message, ToolCall
-from app.assistant.llm.gemini import to_contents, to_gemini_schema
+from app.assistant.llm.gemini import reply_from, to_contents, to_gemini_schema
 
 
 def test_schema_keeps_only_what_gemini_accepts() -> None:
@@ -44,3 +46,43 @@ def test_messages_map_to_gemini_roles_and_function_parts() -> None:
     assert contents[1].parts[0].function_call.args == {"trip_id": "t"}
     assert contents[2].parts[0].function_response.response == {"result": '{"name":"Lisbon"}'}
     assert contents[3].parts[0].function_response.response == {"error": "Trip not found."}
+
+
+def test_thought_signature_on_a_function_call_is_kept_and_sent_back() -> None:
+    # Gemini 3 models reject the next turn with HTTP 400 unless each function call part
+    # comes back with the thought_signature it was given.
+    response = types.GenerateContentResponse(
+        candidates=[
+            types.Candidate(
+                content=types.Content(
+                    role="model",
+                    parts=[
+                        types.Part(
+                            function_call=types.FunctionCall(
+                                id="c1", name="get_trip", args={"trip_id": "t"}
+                            ),
+                            thought_signature=b"opaque-signature",
+                        ),
+                        types.Part(
+                            function_call=types.FunctionCall(
+                                id="c2", name="get_itinerary_and_budget", args={"trip_id": "t"}
+                            )
+                        ),
+                    ],
+                )
+            )
+        ],
+        usage_metadata=types.GenerateContentResponseUsageMetadata(
+            prompt_token_count=11, candidates_token_count=3
+        ),
+    )
+
+    reply = reply_from(response)
+
+    assert [c.signature for c in reply.tool_calls] == [b"opaque-signature", None]
+    assert (reply.usage.input_tokens, reply.usage.output_tokens) == (11, 3)
+
+    contents = to_contents([Message("assistant", "", reply.tool_calls)])
+
+    assert [p.thought_signature for p in contents[0].parts] == [b"opaque-signature", None]
+    assert contents[0].parts[0].function_call.name == "get_trip"
