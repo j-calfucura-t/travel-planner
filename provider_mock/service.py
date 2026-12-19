@@ -290,9 +290,11 @@ def create_booking(
 ) -> tuple[JsonDict, int]:
     """Returns (booking, http_status): 201 new acceptance, 200 idempotent replay.
 
-    Concurrent requests race on the unique constraints (caller, key) and
-    (caller, client_reference). The loser rolls back and re-runs the checks, which then
-    resolve to a replay or a conflict, so one intent never creates two bookings.
+    Requests sharing a (caller, key) or (caller, clientReference) are serialized by
+    transaction-scoped advisory locks, so a request that loses a race sees the winner's
+    committed booking and replays it (or gets REFERENCE_CONFLICT) instead of re-checking
+    offer terms the winner just changed. The unique constraints remain the last line of
+    defense: a violation rolls back and re-runs the checks.
     """
     digest = request_hash(req)
     for _ in range(3):
@@ -325,10 +327,19 @@ def _replay_if_key_known(
     return booking_to_contract(booking), 200
 
 
+def _advisory_lock_id(kind: str, caller: str, value: str) -> int:
+    digest = hashlib.sha256(f"{kind}\x00{caller}\x00{value}".encode()).digest()
+    return int.from_bytes(digest[:8], "big", signed=True)
+
+
 def _create_booking_once(
     session: Session, caller: str, key: str, req: CreateBookingRequest, digest: str
 ) -> tuple[JsonDict, int]:
-    now = clock.now(session)
+    # 0. Serialize requests for the same key, then the same reference. The fixed order
+    #    (key before reference) means two requests can never wait on each other in a cycle.
+    for kind, value in (("key", key), ("ref", req.clientReference)):
+        session.execute(select(func.pg_advisory_xact_lock(_advisory_lock_id(kind, caller, value))))
+    now = clock.now(session)  # read after waiting, so expiry is checked at the real time
 
     # 1. Resolve the caller's idempotency key before looking at current offer terms.
     replay = _replay_if_key_known(session, caller, key, digest, now)
@@ -342,11 +353,6 @@ def _create_booking_once(
         )
     )
     if taken is not None:
-        # The reference may have become visible because an identical request with this key
-        # committed after step 1 (READ COMMITTED). Re-check the key so that retry is a replay.
-        replay = _replay_if_key_known(session, caller, key, digest, now)
-        if replay is not None:
-            return replay
         raise ProviderError(
             409,
             "REFERENCE_CONFLICT",
