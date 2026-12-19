@@ -4,6 +4,7 @@ EXPECTED is the single source of truth. A new {trip_id} route fails
 test_every_trip_route_declares_a_role until it is added here with its minimum role.
 """
 
+import dataclasses
 import importlib
 import pkgutil
 import uuid
@@ -21,7 +22,7 @@ import app
 from app.config import Settings as AppSettings
 from app.main import create_app
 from tests.support.app_server import UserClientFactory
-from tests.support.trips import add_member, create_trip
+from tests.support.bookings import TRAM, add_item, book_reviewed, plan_trip, review
 
 pytestmark = pytest.mark.integration
 
@@ -34,7 +35,10 @@ SUCCESS = {"GET": 200, "POST": 201, "PATCH": 200, "PUT": 200, "DELETE": 200}
 class Ctx:
     trip_id: str
     version: int
-    item_id: str
+    item_id: str  # selected, not booked
+    item_revision: str
+    booked_item_id: str  # selected and booked
+    attempt_id: str
     user_ids: dict[str, str]
 
 
@@ -90,8 +94,30 @@ EXPECTED: dict[tuple[str, str], Call] = {
         200,
         lambda c: {
             "url": f"/trips/{c.trip_id}/itinerary/order",
-            "json": {"expected_version": c.version, "item_ids": [c.item_id]},
+            "json": {"expected_version": c.version, "item_ids": [c.booked_item_id, c.item_id]},
         },
+    ),
+    ("GET", "/api/trips/{trip_id}/itinerary/items/{item_id}/booking-review"): Call(
+        "editor",
+        200,
+        lambda c: {"url": f"/trips/{c.trip_id}/itinerary/items/{c.item_id}/booking-review"},
+    ),
+    ("POST", "/api/trips/{trip_id}/itinerary/items/{item_id}/bookings"): Call(
+        "editor",
+        201,
+        lambda c: {
+            "url": f"/trips/{c.trip_id}/itinerary/items/{c.item_id}/bookings",
+            "json": {
+                "expected_offer_revision": c.item_revision,
+                "expected_price": {"amount": "420.00", "currency": "USD"},
+            },
+        },
+    ),
+    ("GET", "/api/trips/{trip_id}/bookings"): Call(
+        "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/bookings"}
+    ),
+    ("GET", "/api/trips/{trip_id}/bookings/{attempt_id}"): Call(
+        "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/bookings/{c.attempt_id}"}
     ),
 }
 ROUTES = sorted(EXPECTED)
@@ -139,23 +165,33 @@ def test_every_trip_route_declares_a_role(app_settings: AppSettings) -> None:
 
 @pytest.fixture
 def ctx(as_user: UserClientFactory, user_ids: dict[str, str], control: httpx.Client) -> Ctx:
-    ana = as_user("ana")
-    trip = create_trip(ana)
-    add_member(ana, trip["id"], user_ids["ben"], "editor")
-    add_member(ana, trip["id"], user_ids["cai"], "viewer")
-    added = as_user("ben").post(
-        f"/trips/{trip['id']}/itinerary/items",
-        json={"expected_version": 1, "offer_id": "htl-lis-central-p2"},
+    planned = plan_trip(as_user, user_ids)  # ana organizer, ben editor, cai viewer; hotel
+    ben = as_user("ben")
+    booked_item_id, version = add_item(ben, planned.trip_id, TRAM, planned.version)
+    booked = book_reviewed(ben, planned.trip_id, booked_item_id)
+    assert booked.status_code == 201, booked.text
+    revision = review(ben, planned.trip_id, planned.item_id)["current"]["revision"]
+    return Ctx(
+        planned.trip_id,
+        version,
+        planned.item_id,
+        revision,
+        booked_item_id,
+        booked.json()["id"],
+        user_ids,
     )
-    assert added.status_code == 201, added.text
-    body = added.json()
-    return Ctx(trip["id"], body["version"], body["items"][0]["id"], user_ids)
 
 
 def _snapshot(organizer: httpx.Client, trip_id: str) -> Any:
     trip = organizer.get(f"/trips/{trip_id}").json()
     itinerary = organizer.get(f"/trips/{trip_id}/itinerary").json()
-    return trip["version"], trip["members"], [i["id"] for i in itinerary["items"]]
+    bookings = organizer.get(f"/trips/{trip_id}/bookings").json()
+    return (
+        trip["version"],
+        trip["members"],
+        [i["id"] for i in itinerary["items"]],
+        [(b["id"], b["status"]) for b in bookings],
+    )
 
 
 @pytest.mark.parametrize("handle", ["ana", "ben", "cai", "dev"])
@@ -192,7 +228,7 @@ def test_nonmember_and_missing_trip_are_indistinguishable(
     as_user: UserClientFactory, ctx: Ctx, route: tuple[str, str]
 ) -> None:
     call = EXPECTED[route]
-    missing = Ctx(str(uuid.uuid4()), ctx.version, ctx.item_id, ctx.user_ids)
+    missing = dataclasses.replace(ctx, trip_id=str(uuid.uuid4()))
 
     outsider = as_user("dev").request(route[0], **call.build(ctx))
     nonexistent = as_user("dev").request(route[0], **call.build(missing))

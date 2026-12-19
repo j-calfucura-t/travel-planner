@@ -35,6 +35,17 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Booking reconciliation: checks back off from base to max seconds; an uncertain attempt
+    # becomes `unresolved` after max_checks checks without an answer.
+    booking_retry_base_seconds: float = 2.0
+    booking_retry_max_seconds: float = 60.0
+    booking_max_checks: int = 8
+
+    @property
+    def booking_stale_after_seconds(self) -> float:
+        """A `requesting` attempt older than this lost its caller (twice the HTTP timeout)."""
+        return 2 * (self.provider_connect_timeout_seconds + self.provider_read_timeout_seconds)
+
     @model_validator(mode="after")
     def _require_secrets(self) -> "Settings":
         if not self.session_secret:

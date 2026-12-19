@@ -19,6 +19,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.auth import api as auth_api
 from app.auth.deps import require_csrf_header
+from app.bookings import api as bookings_api
 from app.config import Settings
 from app.db import make_engine, make_session_factory
 from app.errors import AppError, error_response
@@ -120,6 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_api.router)
     app.include_router(trips_api.router)
     app.include_router(itinerary_api.router)
+    app.include_router(bookings_api.router)
     if settings.dev_login_enabled:
         app.include_router(auth_api.dev_login_router)
     return app
