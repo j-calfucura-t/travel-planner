@@ -1,0 +1,59 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { ApiError, api } from "../api/client";
+import type { Trip } from "../api/types";
+import { TABS, hrefFor, type Tab } from "../router";
+import { ErrorNotice } from "../ui/ErrorNotice";
+import { MembersTab } from "./MembersTab";
+
+const TAB_LABELS: Record<Tab, string> = {
+  plan: "Plan & budget",
+  members: "Members",
+  search: "Search",
+  bookings: "Bookings",
+  documents: "Documents",
+  assistant: "Assistant",
+};
+
+export function TripPage({ tripId, tab }: { tripId: string; tab: Tab }) {
+  const trip = useQuery({
+    queryKey: ["trip", tripId],
+    queryFn: () => api<Trip>("GET", `/api/trips/${tripId}`),
+  });
+
+  if (trip.isPending) return <p>Loading…</p>;
+  if (trip.error) {
+    if (trip.error instanceof ApiError && trip.error.status === 404) {
+      return (
+        <p role="alert">
+          Trip not found, or you are not a member of it. <a href="#/">Back to my trips</a>
+        </p>
+      );
+    }
+    return <ErrorNotice error={trip.error} />;
+  }
+
+  const t = trip.data;
+  return (
+    <section>
+      <h2>{t.name}</h2>
+      <p>
+        {t.origin} · {t.travelers} traveler{t.travelers === 1 ? "" : "s"} · {t.starts_on} →{" "}
+        {t.ends_on} · you are <strong>{t.my_role}</strong>
+      </p>
+      <nav role="tablist" className="tabs">
+        {TABS.map((name) => (
+          <a
+            key={name}
+            role="tab"
+            aria-selected={name === tab}
+            href={hrefFor({ name: "trip", tripId, tab: name })}
+          >
+            {TAB_LABELS[name]}
+          </a>
+        ))}
+      </nav>
+      {tab === "members" ? <MembersTab trip={t} /> : <p>This tab is not built yet.</p>}
+    </section>
+  );
+}

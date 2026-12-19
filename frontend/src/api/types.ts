@@ -3,3 +3,10 @@
 import type { components } from "./schema";
 
 export type Schemas = components["schemas"];
+
+export type User = Schemas["UserOut"];
+export type Trip = Schemas["TripOut"];
+export type TripSummary = Schemas["TripSummaryOut"];
+export type TripCreate = Schemas["TripCreate"];
+export type Member = Schemas["MemberOut"];
+export type Role = "organizer" | "editor" | "viewer";

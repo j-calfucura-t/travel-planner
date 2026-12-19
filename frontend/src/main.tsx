@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
+import "./styles.css";
 
 const queryClient = new QueryClient({
   // Server state only (ADR 0016): refetch when the window regains focus; no blind retries
