@@ -17,6 +17,9 @@ from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.assistant import api as assistant_api
+from app.assistant.llm import make_llm
+from app.assistant.llm.base import LLMClient
 from app.assistant.mcp_server import build_mcp_server
 from app.auth import api as auth_api
 from app.auth.deps import require_csrf_header
@@ -60,7 +63,7 @@ def _migration_head() -> str | None:
     return ScriptDirectory.from_config(config).get_current_head()
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -> FastAPI:
     settings = settings or Settings()
     engine = make_engine(settings.database_url)
     sessions = make_session_factory(engine)
@@ -86,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.sessions = sessions
     app.state.provider = provider
+    app.state.llm = llm or make_llm(settings)
     app.add_middleware(RequestIdMiddleware)
 
     @app.exception_handler(AppError)
@@ -134,6 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search_api.router)
     app.include_router(documents_api.router)
     app.include_router(events_api.router)
+    app.include_router(assistant_api.router)
     app.mount("/mcp", mcp_app)  # read-only MCP tools; bearer token, not the session cookie
     if settings.dev_login_enabled:
         app.include_router(auth_api.dev_login_router)

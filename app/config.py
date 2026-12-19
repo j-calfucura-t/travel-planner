@@ -1,5 +1,7 @@
 """Application configuration from environment variables (documented in .env.example)."""
 
+from typing import Literal
+
 from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -55,6 +57,16 @@ class Settings(BaseSettings):
     # an assistant's bearer token lives.
     public_url: str = "http://localhost:8000"
     mcp_token_seconds: int = 300
+    mcp_url: str | None = None  # where the assistant reaches /mcp; default: this request's host
+
+    # Assistant: `fake` (deterministic, no key; the default) or `gemini` (needs GEMINI_API_KEY).
+    llm_provider: Literal["fake", "gemini"] = "fake"
+    gemini_api_key: str = Field(
+        default="", validation_alias=AliasChoices("gemini_api_key", "GEMINI_API_KEY")
+    )
+    gemini_model: str = "gemini-2.5-flash"
+    assistant_max_steps: int = 6
+    assistant_timeout_seconds: float = 60.0
 
     # Event streams (SSE): poll trip_events this often; send a heartbeat comment when idle;
     # end each stream after max_stream_seconds (the client resumes with Last-Event-ID).
@@ -73,4 +85,6 @@ class Settings(BaseSettings):
             raise ValueError("APP_SESSION_SECRET must be set")
         if not self.provider_token:
             raise ValueError("PROVIDER_TOKEN must be set")
+        if self.llm_provider == "gemini" and not self.gemini_api_key:
+            raise ValueError("GEMINI_API_KEY must be set when APP_LLM_PROVIDER=gemini")
         return self

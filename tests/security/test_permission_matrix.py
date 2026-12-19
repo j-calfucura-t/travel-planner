@@ -150,6 +150,14 @@ EXPECTED: dict[tuple[str, str], Call] = {
     ("GET", "/api/trips/{trip_id}/documents/{document_id}"): Call(
         "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/documents/{c.document_id}"}
     ),
+    ("POST", "/api/trips/{trip_id}/assistant"): Call(
+        "viewer",
+        200,
+        lambda c: {
+            "url": f"/trips/{c.trip_id}/assistant",
+            "json": {"messages": [{"role": "user", "content": "What is in my itinerary?"}]},
+        },
+    ),
     ("GET", "/api/trips/{trip_id}/events"): Call(
         "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/events"}, stream=True
     ),

@@ -58,6 +58,9 @@ services:
       PROVIDER_BASE_URL: http://provider-mock:4010/v1
       PROVIDER_TOKEN: ${PROVIDER_TOKEN:-travel-demo-token}
       APP_DOCUMENTS_DIR: /srv/var/documents
+      APP_MCP_URL: http://localhost:8000/mcp/  # the assistant calls its own MCP endpoint
+      APP_LLM_PROVIDER: ${APP_LLM_PROVIDER:-fake}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       - documents:/srv/var/documents:ro  # the api only reads (and verifies) published files
     ports:
