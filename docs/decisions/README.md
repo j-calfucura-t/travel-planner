@@ -17,12 +17,12 @@ One file per decision, numbered, never rewritten once accepted (supersede instea
 | 0010 | [One active booking attempt per item, by locking the item row](0010-one-active-attempt-per-item.md) | accepted | Request and removal lock the item row; second request gets the existing attempt |
 | 0011 | [One worker process; leased SKIP LOCKED sweeps per table](0011-worker-loop-with-leases.md) | accepted | `python -m app.worker`; lease, call outside transactions, apply; crashed leases expire |
 | 0012 | [Search: live, uncached, ranked with reasons, failures as result states](0012-search-live-ranked-status.md) | accepted | Always 200 with complete/partial/empty/failed; trip-scoped query; deterministic explained ranking; no cache |
+| 0013 | [Documents: frozen snapshot, worker generation, link-once publishing, verified downloads](0013-documents-snapshot-worker-publish.md) | accepted | Snapshot at request (REPEATABLE READ, hash dedupe); insert-only status events; worker publishes via os.link under per-attempt names; downloads verify hash |
 
 ## Expected ADRs (from docs/plan.md — create as each is implemented)
 - Modular monolith + separate provider mock process
-- Document snapshot, dedupe by snapshot hash, atomic "ready"
 - trip_events outbox + SSE as hints, refetch on reconnect
 - Bearer token for MCP (browser cookie session: 0006)
-- Authorization for SSE, downloads and MCP reuses 0007's dependency (extend or supersede when built)
+- Authorization for SSE and MCP reuses 0007's dependency (downloads already do: 0013; extend or supersede when built)
 - Assistant: manual MCP tool loop, Gemini behind an LLM interface
 - Money: Decimal, NUMERIC(12,2), rounding rule
