@@ -89,6 +89,14 @@ services:
       provider-mock:
         condition: service_healthy
 
+  frontend:
+    build: ./frontend  # nginx serving the SPA; proxies /api to the api on the same origin
+    ports:
+      - "${FRONTEND_HOST_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   pgdata:
   documents:

@@ -13,3 +13,6 @@ storage/
 
 # generated documents (local runs)
 var/
+
+# generated from frontend/src/api/openapi.json by npm run gen:types
+frontend/src/api/schema.d.ts
