@@ -58,6 +58,36 @@ class Offer(Contract):
         return self
 
 
+class BookingFailure(Contract):
+    code: Annotated[str, Field(min_length=1)]
+    message: Annotated[str, Field(min_length=1)]
+
+
+class Booking(Contract):
+    id: Annotated[str, Field(min_length=1, max_length=128)]
+    client_reference: Annotated[str, Field(alias="clientReference", min_length=1, max_length=128)]
+    offer: Offer
+    status: Literal["pending", "confirmed", "failed"]
+    created_at: DateTime = Field(alias="createdAt")
+    updated_at: DateTime = Field(alias="updatedAt")
+    failure: BookingFailure | None = None
+
+    @model_validator(mode="after")
+    def _failure_only_when_failed(self) -> Self:
+        if (self.status == "failed") != (self.failure is not None):
+            raise ValueError("a failed booking includes failure; pending and confirmed omit it")
+        if self.updated_at < self.created_at:
+            raise ValueError("updatedAt must not be before createdAt")
+        return self
+
+
+class BookingResult(BaseModel):
+    """A parsed booking plus the exact JSON received."""
+
+    booking: Booking
+    raw: dict[str, object]
+
+
 class Error(BaseModel):
     """The contract's Error body. Parsed leniently: it is used for diagnostics and to tell a
     provider 404 from someone else's 404."""

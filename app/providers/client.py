@@ -4,8 +4,10 @@ Every failure becomes ProviderNotFound or ProviderUnavailable; nothing else esca
 Failures are logged with the HTTP status, the provider's error code and its requestId.
 """
 
+import json
 import logging
 from datetime import UTC, datetime
+from decimal import Decimal
 from types import TracebackType
 from typing import Self
 from urllib.parse import quote
@@ -14,10 +16,41 @@ import httpx
 from pydantic import ValidationError
 
 from app.providers.errors import ProviderNotFound, ProviderUnavailable, UnavailableReason
-from app.providers.schemas import Error, Offer, OfferResult
+from app.providers.outcomes import (
+    BookingAccepted,
+    BookingNotAccepted,
+    BookingRejected,
+    BookingRequestError,
+    BookingUnknown,
+    CreateOutcome,
+)
+from app.providers.schemas import Booking, BookingResult, Error, Offer, OfferResult
 
 log = logging.getLogger("app.providers")
 MAX_RETRY_AFTER_SECONDS = 60  # never ask users to wait longer than this, whatever the header says
+REJECTION_CODES = {
+    "OFFER_CHANGED",
+    "OFFER_UNAVAILABLE",
+    "IDEMPOTENCY_CONFLICT",
+    "REFERENCE_CONFLICT",
+}
+
+
+def encode_booking_request(
+    *, client_reference: str, offer_id: str, expected_revision: str, expected_price: Decimal
+) -> str:
+    """The contract's CreateBookingRequest as the exact text to persist and (re)send.
+
+    Canonical (sorted keys, no spaces) so the same intent always produces the same bytes."""
+    if expected_price.as_tuple().exponent != -2 or expected_price < 0:
+        raise ValueError(f"expected_price must be non-negative whole cents, got {expected_price}")
+    body = {
+        "clientReference": client_reference,
+        "offerId": offer_id,
+        "expectedOfferRevision": expected_revision,
+        "expectedPrice": {"amount": f"{expected_price:.2f}", "currency": "USD"},
+    }
+    return json.dumps(body, sort_keys=True, separators=(",", ":"))
 
 
 def _retry_after(response: httpx.Response) -> int | None:
@@ -112,6 +145,77 @@ class ProviderClient:
         if status in (401, 403):
             raise self._fail(path, "auth", response, f"HTTP {status}")
         raise self._fail(path, "unavailable", response, f"HTTP {status}")
+
+    def _booking(self, path: str, response: httpx.Response, reference: str | None) -> BookingResult:
+        try:
+            raw = response.json()
+            booking = Booking.model_validate(raw)
+        except (ValueError, ValidationError) as exc:
+            raise self._fail(path, "malformed", response, str(exc)) from exc
+        if reference is not None and booking.client_reference != reference:
+            raise self._fail(
+                path,
+                "malformed",
+                response,
+                f"asked for {reference}, got {booking.client_reference}",
+            )
+        return BookingResult(booking=booking, raw=raw)
+
+    def get_booking_by_reference(self, client_reference: str) -> BookingResult:
+        path = f"/bookings/by-reference/{_segment(client_reference)}"
+        return self._booking(path, self._get(path), client_reference)
+
+    def get_booking(self, booking_id: str) -> BookingResult:
+        path = f"/bookings/{_segment(booking_id)}"
+        result = self._booking(path, self._get(path), None)
+        if result.booking.id != booking_id:
+            raise self._fail(
+                path, "malformed", None, f"asked for {booking_id}, got {result.booking.id}"
+            )
+        return result
+
+    def create_booking(self, idempotency_key: str, body: str) -> CreateOutcome:
+        """POST /bookings with the exact persisted body. Never raises for provider behavior:
+        every answer, or the lack of one, is returned as an outcome."""
+        path = "/bookings"
+        reference = json.loads(body)["clientReference"]
+        try:
+            response = self._http.post(
+                path,
+                content=body.encode(),
+                headers={"Idempotency-Key": idempotency_key, "Content-Type": "application/json"},
+            )
+        except httpx.HTTPError as exc:  # timeouts, resets, refused: the request may have landed
+            detail = f"{type(exc).__name__}: {exc}"
+            log.warning("provider POST %s ref=%s outcome unknown: %s", path, reference, detail)
+            return BookingUnknown(detail)
+
+        status = response.status_code
+        error = _error_body(response)
+        request_id = error.request_id if error else None
+        if status in (200, 201):
+            try:
+                result = self._booking(path, response, reference)
+            except ProviderUnavailable as exc:
+                return BookingUnknown(f"off-contract {status} body: {exc}", status, request_id)
+            return BookingAccepted(result.booking, result.raw, status)
+        log.warning(
+            "provider POST %s ref=%s status=%s code=%s requestId=%s",
+            path,
+            reference,
+            status,
+            error.code if error else "-",
+            request_id or "-",
+        )
+        if status == 409 and error is not None and error.code in REJECTION_CODES:
+            return BookingRejected(error.code, error.message, status, request_id)
+        if status == 404 and error is not None and error.code == "NOT_FOUND":
+            return BookingRejected("NOT_FOUND", error.message, status, request_id)
+        if status in (429, 503):
+            return BookingNotAccepted(status, _retry_after(response), request_id)
+        if status in (400, 401):
+            return BookingRequestError(status, error.code if error else None, request_id)
+        return BookingUnknown(f"HTTP {status} outside the contract", status, request_id)
 
     def get_offer(self, offer_id: str) -> OfferResult:
         path = f"/offers/{_segment(offer_id)}"
