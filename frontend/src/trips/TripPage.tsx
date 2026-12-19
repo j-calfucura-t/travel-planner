@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { ApiError, api } from "../api/client";
+import { AssistantTab } from "../assistant/AssistantTab";
 import { BookingsTab } from "../bookings/BookingsTab";
 import { DocumentsTab } from "../documents/DocumentsTab";
 import { LiveStatus, useTripEvents } from "../events/useTripEvents";
@@ -75,7 +76,7 @@ function TripView({ trip: t, tab }: { trip: Trip; tab: Tab }) {
       ) : tab === "documents" ? (
         <DocumentsTab trip={t} />
       ) : (
-        <p>This tab is not built yet.</p>
+        <AssistantTab trip={t} />
       )}
     </section>
   );

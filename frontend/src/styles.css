@@ -30,3 +30,6 @@ ol li { margin-bottom: 0.5rem; }
 .live.live { color: #166534; }
 .live.reconnecting, .live.connecting { color: #b45309; }
 .live.revoked { color: #b91c1c; }
+.turn { border-top: 1px solid #eee; padding-top: 0.5rem; }
+.answer { margin-left: 1rem; }
+textarea { width: 100%; box-sizing: border-box; }

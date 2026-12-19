@@ -20,6 +20,8 @@ export type Attempt = Schemas["AttemptOut"];
 export type BookingStatus = Attempt["status"];
 export type TripDocument = Schemas["DocumentOut"];
 export type DocumentStatus = TripDocument["status"];
+export type AssistantReply = Schemas["AssistantOut"];
+export type Turn = Schemas["TurnIn"];
 
 /** Roles that may change the plan (the API enforces this; the UI only hides controls). */
 export function canEdit(role: string): boolean {
