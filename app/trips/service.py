@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.auth.schemas import UserOut
 from app.errors import AppError, not_found
+from app.events import service as events
 from app.trips.models import Trip, TripDestination, TripMember
 from app.trips.schemas import (
     DestinationIn,
@@ -150,7 +151,7 @@ def update_trip(session: Session, trip_id: uuid.UUID, role: str, data: TripUpdat
     fields = data.model_dump(exclude_unset=True, include={"name", "origin", "travelers", "budget"})
     if "budget" in fields:
         fields["budget"] = Decimal(fields["budget"])
-    bump_version(
+    version = bump_version(
         session,
         trip_id,
         data.expected_version,
@@ -160,6 +161,7 @@ def update_trip(session: Session, trip_id: uuid.UUID, role: str, data: TripUpdat
     if data.destinations is not None:
         session.execute(delete(TripDestination).where(TripDestination.trip_id == trip_id))
         session.add_all(_destinations(trip_id, data.destinations))
+    events.record(session, trip_id, "trip", str(version), _now())  # last: see record
     session.commit()
     return get_trip(session, trip_id, role)
 
@@ -182,6 +184,7 @@ def set_member_role(
     if written is None:  # the guard skipped the update: the target is the organizer
         session.rollback()
         raise _organizer_is_fixed()
+    events.record(session, trip_id, "members", str(user_id), _now())  # last: see record
     session.commit()
     return get_trip(session, trip_id, viewer_role)
 
@@ -193,6 +196,7 @@ def remove_member(session: Session, trip_id: uuid.UUID, user_id: uuid.UUID) -> N
     if member.role == "organizer":
         raise _organizer_is_fixed()
     session.delete(member)
+    events.record(session, trip_id, "members", str(user_id), _now())  # last: see record
     session.commit()
 
 

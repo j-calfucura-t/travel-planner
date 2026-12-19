@@ -48,6 +48,7 @@ def claim_due(session: Session, now: datetime, lease: timedelta, limit: int) -> 
 
 
 def _event(session: Session, document: Document, now: datetime, **values: object) -> None:
+    """Last in its transaction (events.record takes the trip's event lock)."""
     session.add(DocumentEvent(document_id=document.id, created_at=now, **values))
     events.record(session, document.trip_id, "document", str(document.id), now)
 
@@ -63,8 +64,9 @@ def _start(
         if work.attempts >= settings.document_max_attempts:
             # Every allowed attempt started and none finished: each was interrupted.
             error = f"Gave up after {work.attempts} attempts; the last one was interrupted."
-            _event(session, document, now, status="failed", attempt=work.attempts, error=error)
+            attempts = work.attempts
             session.delete(work)
+            _event(session, document, now, status="failed", attempt=attempts, error=error)
             return None
         work.attempts += 1
         _event(session, document, now, status="running", attempt=work.attempts)
@@ -78,6 +80,7 @@ def _record_ready(
         work = session.get(DocumentWork, document.id, with_for_update=True)
         if work is None:
             return "superseded"  # another attempt finished first; this file is an orphan
+        session.delete(work)
         _event(
             session,
             document,
@@ -88,7 +91,6 @@ def _record_ready(
             sha256=published.sha256,
             size_bytes=published.size_bytes,
         )
-        session.delete(work)
     return "ready"
 
 
@@ -106,13 +108,13 @@ def _record_failure(
         if work is None:
             return "superseded"
         if work.attempts >= settings.document_max_attempts:
-            _event(session, document, now, status="failed", attempt=attempt, error=error)
             session.delete(work)
+            _event(session, document, now, status="failed", attempt=attempt, error=error)
             return "failed"
-        _event(session, document, now, status="queued", attempt=attempt, error=error)
         delay = settings.document_retry_seconds * 2 ** (work.attempts - 1)
         work.next_attempt_at = now + timedelta(seconds=delay)
         work.leased_until = None
+        _event(session, document, now, status="queued", attempt=attempt, error=error)
     return "queued"
 
 

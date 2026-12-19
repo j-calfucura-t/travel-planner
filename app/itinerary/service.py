@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.bookings.queries import ItemBooking, has_active_attempt, latest_by_item
 from app.errors import AppError, not_found
+from app.events import service as events
 from app.itinerary.checks import RULES, DestinationWindow, ItemFacts, TripFacts, find_issues
 from app.itinerary.models import ItineraryItem
 from app.itinerary.schemas import (
@@ -247,7 +248,7 @@ def add_item(
     offer = fetched.offer
     if not offer.available:
         raise AppError(422, "OFFER_UNAVAILABLE", "The provider reports this offer as unavailable.")
-    bump_version(session, trip_id, expected_version, lambda: _current(session, trip_id))
+    version = bump_version(session, trip_id, expected_version, lambda: _current(session, trip_id))
     trip = load_trip(session, trip_id)  # the bump holds the trip row lock until commit
     if offer.travelers != trip.travelers:
         session.rollback()
@@ -286,6 +287,7 @@ def add_item(
             added_at=_now(),
         )
     )
+    events.record(session, trip_id, "itinerary", str(version), _now())  # last: see record
     session.commit()
     return itinerary_view(session, trip_id)
 
@@ -293,7 +295,7 @@ def add_item(
 def remove_item(
     session: Session, trip_id: uuid.UUID, item_id: uuid.UUID, expected_version: int
 ) -> ItineraryOut:
-    bump_version(session, trip_id, expected_version, lambda: _current(session, trip_id))
+    version = bump_version(session, trip_id, expected_version, lambda: _current(session, trip_id))
     # Lock the item like a booking request does: a booking and a removal of the same item
     # are serialized, so a booked item is never removed and a removed item never booked.
     target = session.scalar(
@@ -317,6 +319,7 @@ def remove_item(
     session.delete(target)
     for position, item in enumerate(i for i in items if i.id != item_id):
         item.position = position
+    events.record(session, trip_id, "itinerary", str(version), _now())  # last: see record
     session.commit()
     return itinerary_view(session, trip_id)
 
@@ -324,7 +327,7 @@ def remove_item(
 def reorder_items(
     session: Session, trip_id: uuid.UUID, expected_version: int, item_ids: list[uuid.UUID]
 ) -> ItineraryOut:
-    bump_version(session, trip_id, expected_version, lambda: _current(session, trip_id))
+    version = bump_version(session, trip_id, expected_version, lambda: _current(session, trip_id))
     items = {i.id: i for i in _items(session, trip_id)}
     if len(item_ids) != len(items) or set(item_ids) != set(items):
         session.rollback()
@@ -336,5 +339,6 @@ def reorder_items(
         )
     for position, item_id in enumerate(item_ids):
         items[item_id].position = position
+    events.record(session, trip_id, "itinerary", str(version), _now())  # last: see record
     session.commit()
     return itinerary_view(session, trip_id)
