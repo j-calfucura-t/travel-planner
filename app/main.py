@@ -25,6 +25,7 @@ from app.db import make_engine, make_session_factory
 from app.errors import AppError, error_response
 from app.itinerary import api as itinerary_api
 from app.providers.deps import make_provider_client
+from app.search import api as search_api
 from app.trips import api as trips_api
 
 log = logging.getLogger("app")
@@ -122,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(trips_api.router)
     app.include_router(itinerary_api.router)
     app.include_router(bookings_api.router)
+    app.include_router(search_api.router)
     if settings.dev_login_enabled:
         app.include_router(auth_api.dev_login_router)
     return app

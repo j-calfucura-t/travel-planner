@@ -2,6 +2,7 @@
 that bumps the trip version (optimistic concurrency) together with the change."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -21,7 +22,7 @@ from app.itinerary.schemas import (
     ItineraryOut,
     MoneyOut,
 )
-from app.pricing.budget import CostItem, summarize
+from app.pricing.budget import BudgetSummary, CostItem, summarize
 from app.providers.client import ProviderClient
 from app.providers.errors import ProviderNotFound, ProviderUnavailable
 from app.providers.schemas import OfferResult
@@ -118,14 +119,22 @@ def _trip_facts(trip: Trip) -> TripFacts:
     )
 
 
-def itinerary_view(session: Session, trip_id: uuid.UUID) -> ItineraryOut:
+@dataclass(frozen=True)
+class PlanningFacts:
+    """Everything derived from the current plan; shared by the itinerary view and search."""
+
+    trip: Trip
+    items: list[ItineraryItem]
+    bookings: dict[uuid.UUID, ItemBooking]
+    trip_facts: TripFacts
+    item_facts: list[ItemFacts]
+    summary: BudgetSummary
+
+
+def planning_facts(session: Session, trip_id: uuid.UUID, now: datetime) -> PlanningFacts:
     trip = load_trip(session, trip_id)
     items = _items(session, trip_id)
     bookings = latest_by_item(session, trip_id)
-    now = _now()
-    issues = find_issues(
-        _trip_facts(trip), [_item_facts(i, bookings.get(i.id)) for i in items], now
-    )
     summary = summarize(
         [
             CostItem(
@@ -140,6 +149,21 @@ def itinerary_view(session: Session, trip_id: uuid.UUID) -> ItineraryOut:
         ],
         trip.budget,
     )
+    return PlanningFacts(
+        trip=trip,
+        items=items,
+        bookings=bookings,
+        trip_facts=_trip_facts(trip),
+        item_facts=[_item_facts(i, bookings.get(i.id)) for i in items],
+        summary=summary,
+    )
+
+
+def itinerary_view(session: Session, trip_id: uuid.UUID) -> ItineraryOut:
+    now = _now()
+    facts = planning_facts(session, trip_id, now)
+    trip, items, bookings, summary = facts.trip, facts.items, facts.bookings, facts.summary
+    issues = find_issues(facts.trip_facts, facts.item_facts, now)
     percent = summary.worst_case_percent_of_budget
     return ItineraryOut(
         trip_id=trip.id,
