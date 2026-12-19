@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make *)",
+      "Bash(uv run *)",
+      "Bash(uv sync*)",
+      "Bash(docker compose *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(npm run *)",
+      "Bash(npx tsc*)"
+    ],
+    "deny": [
+      "Edit(**/openAPI.json)",
+      "Write(**/openAPI.json)",
+      "Read(.env)",
+      "Read(**/.env)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && [ -f pyproject.toml ] && uv run ruff format --quiet . && uv run ruff check --fix --quiet . ; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}
