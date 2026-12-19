@@ -1,6 +1,8 @@
 """Application factory: `uvicorn app.main:create_app --factory`."""
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -20,6 +22,8 @@ from app.auth.deps import require_csrf_header
 from app.config import Settings
 from app.db import make_engine, make_session_factory
 from app.errors import AppError, error_response
+from app.itinerary import api as itinerary_api
+from app.providers.deps import make_provider_client
 from app.trips import api as trips_api
 
 log = logging.getLogger("app")
@@ -55,14 +59,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     engine = make_engine(settings.database_url)
     sessions = make_session_factory(engine)
+    provider = make_provider_client(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        provider.close()
+        engine.dispose()
 
     app = FastAPI(
         title="Travel Planner API",
+        lifespan=lifespan,
         redirect_slashes=False,
         dependencies=[Depends(require_csrf_header)],
     )
     app.state.settings = settings
     app.state.sessions = sessions
+    app.state.provider = provider
     app.add_middleware(RequestIdMiddleware)
 
     @app.exception_handler(AppError)
@@ -106,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(auth_api.router)
     app.include_router(trips_api.router)
+    app.include_router(itinerary_api.router)
     if settings.dev_login_enabled:
         app.include_router(auth_api.dev_login_router)
     return app
