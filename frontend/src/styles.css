@@ -15,3 +15,8 @@ header.row { justify-content: space-between; align-items: center; }
 .tabs a[aria-selected="true"] { border-bottom: 3px solid #1a56db; font-weight: 600; }
 fieldset { border: 1px solid #ddd; margin: 0.5rem 0; }
 button { cursor: pointer; }
+.warn { color: #b45309; }
+.saved { color: #166534; }
+.actions { display: inline-flex; gap: 0.25rem; margin-left: 0.5rem; }
+table th { text-align: left; padding-right: 1rem; font-weight: normal; }
+ol li { margin-bottom: 0.5rem; }

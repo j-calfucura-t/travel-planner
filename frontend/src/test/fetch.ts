@@ -1,7 +1,13 @@
 // Test helper: stub window.fetch with a table of "METHOD /path" handlers (no network).
 import { vi } from "vitest";
 
-export type Call = { method: string; path: string; body: unknown; headers: Headers };
+export type Call = {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  body: unknown;
+  headers: Headers;
+};
 type Handler = (call: Call) => Response | Promise<Response>;
 
 export function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
@@ -23,7 +29,8 @@ export function mockFetch(routes: Record<string, Handler | object>) {
     const url = new URL(String(input), "http://localhost");
     const method = (init.method ?? "GET").toUpperCase();
     const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
-    const call = { method, path: url.pathname, body, headers: new Headers(init.headers) };
+    const headers = new Headers(init.headers);
+    const call = { method, path: url.pathname, query: url.searchParams, body, headers };
     calls.push(call);
     const route = routes[`${method} ${url.pathname}`];
     if (route === undefined) throw new Error(`unexpected request ${method} ${url.pathname}`);

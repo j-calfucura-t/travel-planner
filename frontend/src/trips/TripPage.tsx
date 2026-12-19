@@ -5,6 +5,8 @@ import type { Trip } from "../api/types";
 import { TABS, hrefFor, type Tab } from "../router";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { MembersTab } from "./MembersTab";
+import { PlanTab } from "./PlanTab";
+import { SearchTab } from "./SearchTab";
 
 const TAB_LABELS: Record<Tab, string> = {
   plan: "Plan & budget",
@@ -53,7 +55,15 @@ export function TripPage({ tripId, tab }: { tripId: string; tab: Tab }) {
           </a>
         ))}
       </nav>
-      {tab === "members" ? <MembersTab trip={t} /> : <p>This tab is not built yet.</p>}
+      {tab === "plan" ? (
+        <PlanTab trip={t} />
+      ) : tab === "members" ? (
+        <MembersTab trip={t} />
+      ) : tab === "search" ? (
+        <SearchTab trip={t} />
+      ) : (
+        <p>This tab is not built yet.</p>
+      )}
     </section>
   );
 }

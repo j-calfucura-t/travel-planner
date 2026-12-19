@@ -10,3 +10,13 @@ export type TripSummary = Schemas["TripSummaryOut"];
 export type TripCreate = Schemas["TripCreate"];
 export type Member = Schemas["MemberOut"];
 export type Role = "organizer" | "editor" | "viewer";
+export type Itinerary = Schemas["ItineraryOut"];
+export type Item = Schemas["ItemOut"];
+export type SearchResponse = Schemas["SearchOut"];
+export type SearchResult = Schemas["ResultOut"];
+export type Category = Schemas["QueryOut"]["category"];
+
+/** Roles that may change the plan (the API enforces this; the UI only hides controls). */
+export function canEdit(role: string): boolean {
+  return role === "organizer" || role === "editor";
+}
