@@ -16,6 +16,7 @@ One file per decision, numbered, never rewritten once accepted (supersede instea
 | 0009 | [Append-only booking history; status is the latest event](0009-append-only-booking-history.md) | accepted | Triggers reject UPDATE/DELETE on attempts and events; only `booking_work` is mutable |
 | 0010 | [One active booking attempt per item, by locking the item row](0010-one-active-attempt-per-item.md) | accepted | Request and removal lock the item row; second request gets the existing attempt |
 | 0011 | [One worker process; leased SKIP LOCKED sweeps per table](0011-worker-loop-with-leases.md) | accepted | `python -m app.worker`; lease, call outside transactions, apply; crashed leases expire |
+| 0012 | [Search: live, uncached, ranked with reasons, failures as result states](0012-search-live-ranked-status.md) | accepted | Always 200 with complete/partial/empty/failed; trip-scoped query; deterministic explained ranking; no cache |
 
 ## Expected ADRs (from docs/plan.md — create as each is implemented)
 - Modular monolith + separate provider mock process
