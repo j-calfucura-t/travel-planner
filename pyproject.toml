@@ -11,6 +11,8 @@ dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "httpx>=0.28",
+    "alembic>=1.14",
+    "itsdangerous>=2.2",
 ]
 
 [dependency-groups]

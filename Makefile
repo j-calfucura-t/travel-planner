@@ -1,6 +1,6 @@
 export PATH := $(HOME)/.local/bin:$(PATH)
 
-.PHONY: help up down db logs reset lint format type test test-llm check mock
+.PHONY: help up down db logs reset lint format type test test-llm check mock migrate revision api
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "%-12s %s\n", $$1, $$2}'
@@ -41,3 +41,13 @@ check: lint type test ## Everything that must pass before claiming done
 
 mock: db ## Run the provider mock locally on :4010 with reload
 	uv run uvicorn provider_mock.main:create_app --factory --reload --port 4010
+
+migrate: db ## Apply app migrations to the local dev database
+	APP_DATABASE_URL=$${APP_DATABASE_URL:-postgresql+psycopg://travel:travel@localhost:5433/app} uv run alembic upgrade head
+
+revision: db ## New app migration from model changes: make revision m="add x"
+	@test -n "$(m)" || (echo 'usage: make revision m="message"' && exit 1)
+	APP_DATABASE_URL=$${APP_DATABASE_URL:-postgresql+psycopg://travel:travel@localhost:5433/app} uv run alembic revision --autogenerate -m "$(m)"
+
+api: migrate ## Run the API locally on :8000 with reload (reads APP_* from the environment or .env)
+	uv run uvicorn app.main:create_app --factory --reload --port 8000

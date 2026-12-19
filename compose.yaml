@@ -38,5 +38,36 @@ services:
       postgres:
         condition: service_healthy
 
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      APP_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-travel}:${POSTGRES_PASSWORD:-travel}@postgres:5432/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build: .
+    command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      APP_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-travel}:${POSTGRES_PASSWORD:-travel}@postgres:5432/app
+      APP_SESSION_SECRET: ${APP_SESSION_SECRET:-}  # required: the api refuses to start without it (see .env.example)
+      APP_DEV_LOGIN_ENABLED: ${APP_DEV_LOGIN_ENABLED:-true}
+      PROVIDER_BASE_URL: http://provider-mock:4010/v1
+      PROVIDER_TOKEN: ${PROVIDER_TOKEN:-travel-demo-token}
+    ports:
+      - "${API_HOST_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      provider-mock:
+        condition: service_healthy
+
 volumes:
   pgdata:
