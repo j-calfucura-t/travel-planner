@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from itertools import combinations
-from typing import Literal
+from typing import Literal, Protocol
 
 Severity = Literal["conflict", "warning", "missing"]
 
@@ -80,22 +80,47 @@ def _same(a: str, b: str) -> bool:
     return a.strip().casefold() == b.strip().casefold()
 
 
+class Timed(Protocol):
+    """Anything with a category and a time span: an itinerary item or a search candidate."""
+
+    @property
+    def category(self) -> str: ...
+    @property
+    def starts_at(self) -> datetime: ...
+    @property
+    def ends_at(self) -> datetime: ...
+
+
+def overlaps(a: Timed, b: Timed) -> bool:
+    """The OVERLAP rule: two stays, or two non-stays, whose times overlap (touching is fine).
+    A stay may overlap activities and transport."""
+    if (a.category == "accommodation") != (b.category == "accommodation"):
+        return False
+    return a.starts_at < b.ends_at and b.starts_at < a.ends_at
+
+
+def conflicts[T: Timed](candidate: Timed, items: Sequence[T]) -> list[T]:
+    """The items `candidate` would conflict with, by the same rule as the itinerary checks."""
+    return [item for item in items if overlaps(candidate, item)]
+
+
+def fits(
+    window: DestinationWindow, destination: str, starts_at: datetime, ends_at: datetime
+) -> bool:
+    """In the window's destination, with local dates inside the window."""
+    return (
+        _same(window.name, destination)
+        and window.starts_on <= starts_at.date()
+        and ends_at.date() <= window.ends_on
+    )
+
+
 def _overlaps(trip: TripFacts, items: Sequence[ItemFacts]) -> list[Issue]:
-    issues = []
-    for a, b in combinations(items, 2):
-        stays = (a.category == "accommodation", b.category == "accommodation")
-        if stays[0] != stays[1]:
-            continue  # a stay may overlap activities and transport
-        if a.starts_at < b.ends_at and b.starts_at < a.ends_at:
-            issues.append(
-                Issue(
-                    "OVERLAP",
-                    "conflict",
-                    f"{a.title} and {b.title} overlap.",
-                    (a.item_id, b.item_id),
-                )
-            )
-    return issues
+    return [
+        Issue("OVERLAP", "conflict", f"{a.title} and {b.title} overlap.", (a.item_id, b.item_id))
+        for a, b in combinations(items, 2)
+        if overlaps(a, b)
+    ]
 
 
 def _per_item(trip: TripFacts, items: Sequence[ItemFacts], now: datetime) -> list[Issue]:
@@ -129,13 +154,9 @@ def _per_item(trip: TripFacts, items: Sequence[ItemFacts], now: datetime) -> lis
                     (item.item_id,),
                 )
             )
-        fits = any(
-            _same(d.name, item.destination)
-            and d.starts_on <= item.starts_at.date()
-            and item.ends_at.date() <= d.ends_on
-            for d in trip.destinations
-        )
-        if not fits:
+        if not any(
+            fits(d, item.destination, item.starts_at, item.ends_at) for d in trip.destinations
+        ):
             issues.append(
                 Issue(
                     "OUTSIDE_TRIP_PLAN",
