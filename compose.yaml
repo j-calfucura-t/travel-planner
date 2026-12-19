@@ -49,7 +49,8 @@ services:
 
   api:
     build: .
-    command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    # Open event streams must not hold up a shutdown: they are cut after 5 s and clients resume.
+    command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "5"]
     environment: &app-env
       APP_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-travel}:${POSTGRES_PASSWORD:-travel}@postgres:5432/app
       APP_SESSION_SECRET: ${APP_SESSION_SECRET:-}  # required: the app refuses to start without it (see .env.example)

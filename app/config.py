@@ -51,6 +51,12 @@ class Settings(BaseSettings):
     document_lease_seconds: float = 60.0
     document_check_seconds: float = 60.0  # how often the worker re-checks files on disk
 
+    # Event streams (SSE): poll trip_events this often; send a heartbeat comment when idle;
+    # end each stream after max_stream_seconds (the client resumes with Last-Event-ID).
+    events_poll_seconds: float = 1.0
+    events_heartbeat_seconds: float = 15.0
+    events_max_stream_seconds: float = 300.0
+
     @property
     def booking_stale_after_seconds(self) -> float:
         """A `requesting` attempt older than this lost its caller (twice the HTTP timeout)."""

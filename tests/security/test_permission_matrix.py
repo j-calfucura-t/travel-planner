@@ -25,6 +25,7 @@ from app.main import create_app
 from app.worker import run_document_sweep
 from tests.support.app_server import APP_TEST_DATABASE_URL, UserClientFactory
 from tests.support.bookings import TRAM, add_item, book_reviewed, plan_trip, review
+from tests.support.sse import EventStream
 
 pytestmark = pytest.mark.integration
 
@@ -50,6 +51,7 @@ class Call:
     role: str
     success: int
     build: Callable[[Ctx], dict[str, Any]]  # httpx request kwargs: url plus json/params
+    stream: bool = False  # an SSE route: check the status and first event, then hang up
 
 
 EXPECTED: dict[tuple[str, str], Call] = {
@@ -143,11 +145,23 @@ EXPECTED: dict[tuple[str, str], Call] = {
     ("GET", "/api/trips/{trip_id}/documents/{document_id}"): Call(
         "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/documents/{c.document_id}"}
     ),
+    ("GET", "/api/trips/{trip_id}/events"): Call(
+        "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/events"}, stream=True
+    ),
     ("GET", "/api/trips/{trip_id}/documents/{document_id}/file"): Call(
         "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/documents/{c.document_id}/file"}
     ),
 }
 ROUTES = sorted(EXPECTED)
+
+
+def _send(client: httpx.Client, method: str, call: Call, ctx: Ctx) -> httpx.Response:
+    if not call.stream:
+        return client.request(method, **call.build(ctx))
+    with EventStream(client, call.build(ctx)["url"]) as events:
+        if events.response.status_code == 200:
+            assert events.next()["event"] == "ready"
+        return events.response
 
 
 def _declared_roles(dependant: Dependant) -> list[str]:
@@ -246,7 +260,7 @@ def test_permission_matrix(
     role = ROLE_OF.get(handle)
     before = _snapshot(as_user("ana"), ctx.trip_id)
 
-    response = as_user(handle).request(method, **call.build(ctx))
+    response = _send(as_user(handle), method, call, ctx)
 
     if role is None:
         assert response.status_code == 404, response.text
@@ -272,8 +286,8 @@ def test_nonmember_and_missing_trip_are_indistinguishable(
     call = EXPECTED[route]
     missing = dataclasses.replace(ctx, trip_id=str(uuid.uuid4()))
 
-    outsider = as_user("dev").request(route[0], **call.build(ctx))
-    nonexistent = as_user("dev").request(route[0], **call.build(missing))
+    outsider = _send(as_user("dev"), route[0], call, ctx)
+    nonexistent = _send(as_user("dev"), route[0], call, missing)
 
     assert outsider.status_code == 404
     assert _without_request_id(outsider) == _without_request_id(nonexistent)
@@ -281,6 +295,6 @@ def test_nonmember_and_missing_trip_are_indistinguishable(
 
 @pytest.mark.parametrize("route", ROUTES, ids=lambda r: f"{r[0]} {r[1]}")
 def test_anonymous_requests_are_401(anon: httpx.Client, ctx: Ctx, route: tuple[str, str]) -> None:
-    response = anon.request(route[0], **EXPECTED[route].build(ctx))
+    response = _send(anon, route[0], EXPECTED[route], ctx)
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "NOT_AUTHENTICATED"

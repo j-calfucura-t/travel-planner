@@ -81,6 +81,7 @@ def app_settings(mock_url: str, tmp_path_factory: pytest.TempPathFactory) -> App
         provider_base_url=f"{mock_url}/v1",
         provider_token=APP_TOKEN,
         provider_read_timeout_seconds=1.0,
+        events_poll_seconds=0.1,
     )
 
 
