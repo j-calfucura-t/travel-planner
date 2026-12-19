@@ -19,10 +19,8 @@ One file per decision, numbered, never rewritten once accepted (supersede instea
 | 0012 | [Search: live, uncached, ranked with reasons, failures as result states](0012-search-live-ranked-status.md) | accepted | Always 200 with complete/partial/empty/failed; trip-scoped query; deterministic explained ranking; no cache |
 | 0013 | [Documents: frozen snapshot, worker generation, link-once publishing, verified downloads](0013-documents-snapshot-worker-publish.md) | accepted | Snapshot at request (REPEATABLE READ, hash dedupe); insert-only status events; worker publishes via os.link under per-attempt names; downloads verify hash |
 | 0014 | [Status updates: trip_events outbox, commit-ordered per trip, streamed as SSE hints](0014-trip-events-outbox-sse.md) | accepted | Event per change in the same transaction; per-trip lock taken last for commit order; polled SSE with ready/Last-Event-ID resume, revoked, bounded lifetime |
+| 0015 | [Assistant: read-only MCP tools over HTTP, a manual tool loop, the model behind an interface](0015-assistant-mcp-tool-loop.md) | accepted | `mcp` + `google-genai`; 5 read-only tools at /mcp with short-lived bearer token and shared authorize(); manual step-capped loop; `fake` model by default |
 
 ## Expected ADRs (from docs/plan.md — create as each is implemented)
 - Modular monolith + separate provider mock process
-- Bearer token for MCP (browser cookie session: 0006)
-- Authorization for MCP reuses 0007's dependency (downloads and SSE already do: 0013, 0014; extend or supersede when built)
-- Assistant: manual MCP tool loop, Gemini behind an LLM interface
 - Money: Decimal, NUMERIC(12,2), rounding rule
