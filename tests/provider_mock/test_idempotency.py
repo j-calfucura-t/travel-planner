@@ -137,3 +137,27 @@ def test_rejected_request_does_not_record_key(
     assert rejected.json()["code"] == "OFFER_CHANGED"
     assert accepted.status_code == 201, accepted.text
     assert len(bookings_in_mock(control)) == 1
+
+
+def test_replay_of_pending_booking_returns_its_current_state(
+    provider: httpx.Client, control: httpx.Client
+) -> None:
+    control.put(
+        f"/offers/{HOTEL}/outcome",
+        json={"status": "pending", "pendingSeconds": 30, "resolvesTo": "confirmed"},
+    ).raise_for_status()
+    body = booking_body(current_offer(provider, HOTEL))
+    key = new_key()
+    first = post_booking(provider, body, key)
+    assert first.json()["status"] == "pending"
+
+    while_pending = post_booking(provider, body, key)
+    control.post("/clock/advance", json={"seconds": 30}).raise_for_status()
+    after = post_booking(provider, body, key)
+
+    assert while_pending.status_code == 200
+    assert while_pending.json()["status"] == "pending"
+    assert after.status_code == 200
+    assert after.json()["status"] == "confirmed"
+    assert after.json()["id"] == first.json()["id"]
+    assert after.json()["updatedAt"] > first.json()["updatedAt"]

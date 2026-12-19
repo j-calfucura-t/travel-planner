@@ -84,3 +84,31 @@ def test_clearing_faults_restores_normal_behavior(
     _fault(control, "getOffer", mode="unavailable")
     control.delete("/faults").raise_for_status()
     assert provider.get(f"/offers/{HOTEL}").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("operation", "method", "path"),
+    [
+        ("getOffer", "GET", f"/offers/{HOTEL}"),
+        ("getBooking", "GET", "/bookings/bk-x"),
+        ("getBookingByReference", "GET", "/bookings/by-reference/ref-x"),
+        ("searchOffers", "POST", "/offers/search"),
+    ],
+)
+def test_429_fault_on_other_operations_sets_retry_after(
+    provider: httpx.Client, control: httpx.Client, operation: str, method: str, path: str
+) -> None:
+    _fault(control, operation, mode="rate_limit", retryAfter=4)
+    search = {
+        "category": "activity",
+        "destination": "Lisbon",
+        "startsOn": "2030-06-11",
+        "endsOn": "2030-06-11",
+        "travelers": 2,
+    }
+
+    response = provider.request(method, path, json=search if method == "POST" else None)
+
+    assert response.status_code == 429
+    assert response.json()["code"] == "RATE_LIMITED"
+    assert response.headers["Retry-After"] == "4"

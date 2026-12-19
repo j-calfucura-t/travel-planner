@@ -104,3 +104,36 @@ def test_control_is_not_mounted_when_disabled(mock_settings: Settings) -> None:
     client = TestClient(app)  # no lifespan: no database needed for routing
     response = client.post("/_control/reset", headers={"X-Control-Token": "test-control-token"})
     assert response.status_code == 404
+
+
+def test_trailing_slash_is_not_redirected(provider: httpx.Client) -> None:
+    """307 is not a contract status; a redirect-following client would re-POST."""
+    response = provider.post("/bookings/", json={}, headers={"Idempotency-Key": new_key()})
+    assert response.status_code == 404
+    assert response.json()["code"] == "NOT_FOUND"
+
+
+def test_method_not_allowed_keeps_allow_header_and_error_shape(provider: httpx.Client) -> None:
+    response = provider.delete("/bookings")
+    assert response.status_code == 405
+    assert set(response.json()) == {"code", "message", "requestId"}
+    assert "POST" in response.headers["Allow"]
+
+
+def test_unexpected_error_returns_contract_error_shape(mock_settings: Settings) -> None:
+    """Status stays 500; the body is contract-shaped.
+
+    The handler must not turn this into 503, whose contract meaning is 'no booking created'.
+    """
+    app = create_app(mock_settings)
+
+    @app.get("/v1/_boom")
+    def boom() -> None:
+        raise RuntimeError("simulated bug")
+
+    client = TestClient(app, raise_server_exceptions=False)  # no lifespan: no database needed
+    response = client.get("/v1/_boom")
+
+    assert response.status_code == 500
+    assert set(response.json()) == {"code", "message", "requestId"}
+    assert response.json()["requestId"] == response.headers["X-Request-Id"]

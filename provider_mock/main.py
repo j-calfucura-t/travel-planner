@@ -54,7 +54,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         engine.dispose()
 
-    app = FastAPI(title="Travel Provider Mock", lifespan=lifespan)
+    # No trailing-slash redirects: 307 is not a contract status, and a redirect-following
+    # client would re-send a POST.
+    app = FastAPI(title="Travel Provider Mock", lifespan=lifespan, redirect_slashes=False)
     app.state.settings = settings
     app.state.sessions = sessions
     app.add_middleware(RequestIdMiddleware)
@@ -73,7 +75,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if exc.status_code == 404:
             return error_response(request, 404, "NOT_FOUND", "No such route.")
         # The contract's error codes have no method-not-allowed value (see assumptions).
-        return error_response(request, exc.status_code, "BAD_REQUEST", str(exc.detail))
+        return error_response(
+            request, exc.status_code, "BAD_REQUEST", str(exc.detail), dict(exc.headers or {})
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        # Stays 500, not 503: the contract says 503 creates no booking, and a crash after
+        # commit would make that false. Clients must treat this outcome as unknown.
+        log.exception("unexpected error")
+        return error_response(
+            request,
+            500,
+            "PROVIDER_UNAVAILABLE",
+            "Unexpected provider error; the outcome is unknown. Reconcile by clientReference.",
+        )
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:

@@ -27,12 +27,16 @@ Format: **topic** — ambiguity → interpretation (where enforced / tested).
 - **Unavailable offers appear in search** with `available=false`, so availability can be shown. _(test_unavailable_offers_are_listed_as_unavailable)_
 - **Inventory is per offer instance** — each booking takes one unit; reaching zero sets `available=false` and bumps the revision.
 - **Retention** — idempotency keys and references are never purged (satisfies "at least seven days" and "lifetime of the dataset"); only `/_control/reset` clears them.
-- **405** — status 405 with `code: BAD_REQUEST`; the contract's error enum has no method-not-allowed value.
+- **405** — status 405 with `code: BAD_REQUEST` and the `Allow` header; the contract's error enum has no method-not-allowed value. _(test_method_not_allowed_keeps_allow_header_and_error_shape)_
+- **No trailing-slash redirects** — `/v1/bookings/` returns 404 `NOT_FOUND`, not 307: 307 is not a contract status and a redirect-following client would re-send a POST. _(test_trailing_slash_is_not_redirected)_
+- **Losing an identical race is a replay** — requests sharing a (caller, key) or (caller, clientReference) are serialized, so an identical request that loses the race gets 200 with the winner's booking (or `REFERENCE_CONFLICT` for a new key), never `OFFER_UNAVAILABLE`/`OFFER_CHANGED` caused by the winner's own acceptance. _(test_concurrent_identical_requests_on_last_unit_all_get_the_same_booking, test_concurrent_same_reference_on_last_unit_get_reference_conflict)_
+- **Unavailable offers are not re-quoted** — an expired quote is refreshed only while the offer is available ("when terms can still be quoted"); an unavailable offer keeps its old `validUntil`, which may be in the past. Clients must not treat a past `validUntil` on an unavailable offer as "refresh and retry".
+- **Fixture locations** (case-insensitive, surrounding spaces ignored) — destinations: Lisbon, Porto, Madrid; transport origins: London, Lisbon, Porto. All fixtures are dated 2030-06-10 to 2030-06-16, local times with offsets (+01:00 Lisbon/Porto/London, +02:00 Madrid). Any `origin` sent on a non-transport search is ignored. Full list: `provider_mock/fixtures/catalog.json`.
 - **Supplier time budget** — `MOCK_SUPPLIER_TIMEOUT_MS`; a slower simulated supplier becomes a `PROVIDER_TIMEOUT` warning. Suppliers are treated as queried in parallel (the response waits for the slowest one within budget). _(test_supplier_slower_than_budget_becomes_timeout_warning)_
 - **Failure codes of failed bookings** — free strings (e.g. `SUPPLIER_DECLINED`); the contract only requires non-empty.
-- **(new) Over-long or empty path identifiers** — the GET operations define no 400 response → they return 404 ("no visible record"). The `Idempotency-Key` header stays 400, which `createBooking` allows. _(test_overlong_identifier_returns_404)_
-- **(new) Unexpected server errors stay 500** — not remapped to 503, because the contract says 503 creates no booking, and a crash after commit would make that a lie. The app treats 500 as `unknown`.
-- **(new) Booking-level faults** — `/_control/operations/{operationId}` uses the contract's operationIds; `commit_then_reset` and `commit_then_hang` apply to `createBooking` only.
+- **Over-long or empty path identifiers** — the GET operations define no 400 response → they return 404 ("no visible record"). The `Idempotency-Key` header stays 400, which `createBooking` allows. _(test_overlong_identifier_returns_404)_
+- **Unexpected server errors stay 500** — not remapped to 503, because the contract says 503 creates no booking, and a crash after commit would make that a lie. The body still has the contract `Error` shape (`code: PROVIDER_UNAVAILABLE`, `requestId`). The app treats 500 as `unknown`. _(test_unexpected_error_returns_contract_error_shape)_
+- **Booking-level faults** — `/_control/operations/{operationId}` uses the contract's operationIds; `commit_then_reset` and `commit_then_hang` apply to `createBooking` only.
 
 ## Product (prd.md)
 - **Participants** — added by selecting seeded test identities; no invitations. The creator is the single organizer; the organizer cannot be removed or demoted.
