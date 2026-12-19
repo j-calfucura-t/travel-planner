@@ -21,7 +21,7 @@ def request_document(access: Editor, session: SessionDep, response: Response) ->
     """202 with a new queued document, or 200 with the trip's document for this exact content
     (unless that one failed): asking twice never generates twice."""
     document, created = service.request_document(
-        session, access.trip_id, access.user.id, access.role
+        session, access.trip_id, access.user_id, access.role
     )
     if not created:
         response.status_code = 200

@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     document_lease_seconds: float = 60.0
     document_check_seconds: float = 60.0  # how often the worker re-checks files on disk
 
+    # MCP: the public URL of this app (named as token issuer in MCP auth metadata) and how long
+    # an assistant's bearer token lives.
+    public_url: str = "http://localhost:8000"
+    mcp_token_seconds: int = 300
+
     # Event streams (SSE): poll trip_events this often; send a heartbeat comment when idle;
     # end each stream after max_stream_seconds (the client resumes with Last-Event-ID).
     events_poll_seconds: float = 1.0

@@ -211,13 +211,16 @@ def test_stream_ends_after_max_duration_and_resumes_without_loss(
 def test_an_open_stream_holds_no_database_transaction(
     as_user: UserClientFactory, planned: Planned
 ) -> None:
-    """A stream lasts minutes; it must not keep a transaction (and its locks) open meanwhile."""
+    """A stream lasts minutes; it must not keep a transaction (and its locks) open meanwhile.
+    Each poll's own short transaction is briefly "idle in transaction" between its two
+    statements, so only transactions idle for longer than a poll could take are counted."""
     with stream(as_user("cai"), planned.trip_id) as events:
         events.next()
         assert events.nothing_within(0.5)
         idle = db_rows(
             "SELECT count(*) AS n FROM pg_stat_activity "
             "WHERE datname = current_database() AND state = 'idle in transaction' "
+            "AND now() - state_change > interval '300 milliseconds' "
             "AND pid <> pg_backend_pid()"
         )
 

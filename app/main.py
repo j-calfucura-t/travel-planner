@@ -17,6 +17,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.assistant.mcp_server import build_mcp_server
 from app.auth import api as auth_api
 from app.auth.deps import require_csrf_header
 from app.bookings import api as bookings_api
@@ -64,10 +65,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = make_engine(settings.database_url)
     sessions = make_session_factory(engine)
     provider = make_provider_client(settings)
+    mcp = build_mcp_server(sessions, provider, settings)
+    mcp_app = mcp.streamable_http_app(
+        streamable_http_path="/", stateless_http=True, json_response=True
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        yield
+        async with mcp.session_manager.run():
+            yield
         provider.close()
         engine.dispose()
 
@@ -128,6 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search_api.router)
     app.include_router(documents_api.router)
     app.include_router(events_api.router)
+    app.mount("/mcp", mcp_app)  # read-only MCP tools; bearer token, not the session cookie
     if settings.dev_login_enabled:
         app.include_router(auth_api.dev_login_router)
     return app

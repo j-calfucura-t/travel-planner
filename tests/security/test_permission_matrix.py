@@ -6,6 +6,7 @@ test_every_trip_route_declares_a_role until it is added here with its minimum ro
 
 import dataclasses
 import importlib
+import json
 import pkgutil
 import uuid
 from collections.abc import Callable
@@ -19,12 +20,16 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 
 import app
+from app.assistant import tokens as mcp_tokens
 from app.config import Settings as AppSettings
 from app.db import make_engine, make_session_factory
 from app.main import create_app
 from app.worker import run_document_sweep
 from tests.support.app_server import APP_TEST_DATABASE_URL, UserClientFactory
 from tests.support.bookings import TRAM, add_item, book_reviewed, plan_trip, review
+from tests.support.mcp import call_tool as mcp_call_tool
+from tests.support.mcp import list_tools as mcp_list_tools
+from tests.support.mcp import text_of as mcp_text_of
 from tests.support.sse import EventStream
 
 pytestmark = pytest.mark.integration
@@ -298,3 +303,51 @@ def test_anonymous_requests_are_401(anon: httpx.Client, ctx: Ctx, route: tuple[s
     response = _send(anon, route[0], EXPECTED[route], ctx)
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "NOT_AUTHENTICATED"
+
+
+# MCP tools: every trip-scoped tool, for every role. All are read-only, so every member may use
+# them; an outsider gets exactly what a missing trip gets. A new tool fails
+# test_every_mcp_tool_is_in_the_matrix until it is added here.
+MCP_TRIP_TOOLS: dict[str, Callable[[Ctx], dict[str, Any]]] = {
+    "get_trip": lambda c: {"trip_id": c.trip_id},
+    "get_itinerary_and_budget": lambda c: {"trip_id": c.trip_id},
+    "search_options": lambda c: {"trip_id": c.trip_id, "category": "activity", "destination": 0},
+    "get_offer": lambda c: {"trip_id": c.trip_id, "offer_id": "act-lis-tram-p2"},
+}
+MCP_USER_TOOLS = {"list_my_trips"}  # not trip-scoped: lists only the caller's own trips
+
+
+def _mcp_token(app_settings: AppSettings, ctx: Ctx, handle: str) -> str:
+    return mcp_tokens.mint(app_settings, uuid.UUID(ctx.user_ids[handle]))
+
+
+def test_every_mcp_tool_is_in_the_matrix(app_url: str, app_settings: AppSettings, ctx: Ctx) -> None:
+    names = {t.name for t in mcp_list_tools(app_url, _mcp_token(app_settings, ctx, "cai"))}
+    assert names == set(MCP_TRIP_TOOLS) | MCP_USER_TOOLS
+
+
+@pytest.mark.parametrize("handle", ["ana", "ben", "cai", "dev"])
+@pytest.mark.parametrize("tool", sorted(MCP_TRIP_TOOLS))
+def test_mcp_permission_matrix(
+    app_url: str, app_settings: AppSettings, ctx: Ctx, tool: str, handle: str
+) -> None:
+    token = _mcp_token(app_settings, ctx, handle)
+    result = mcp_call_tool(app_url, token, tool, MCP_TRIP_TOOLS[tool](ctx))
+
+    if handle in ROLE_OF:
+        assert not result.is_error, mcp_text_of(result)
+        return
+    missing = dataclasses.replace(ctx, trip_id=str(uuid.uuid4()))
+    nonexistent = mcp_call_tool(app_url, token, tool, MCP_TRIP_TOOLS[tool](missing))
+    assert result.is_error and nonexistent.is_error
+    assert mcp_text_of(result) == mcp_text_of(nonexistent)
+    assert mcp_text_of(result).endswith("Trip not found.")
+
+
+def test_list_my_trips_shows_only_the_callers_trips(
+    app_url: str, app_settings: AppSettings, ctx: Ctx
+) -> None:
+    for handle in ("cai", "dev"):
+        result = mcp_call_tool(app_url, _mcp_token(app_settings, ctx, handle), "list_my_trips")
+        ids = [t["id"] for t in json.loads(mcp_text_of(result))]
+        assert (ctx.trip_id in ids) is (handle in ROLE_OF)

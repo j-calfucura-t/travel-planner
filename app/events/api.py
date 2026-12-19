@@ -58,9 +58,9 @@ async def trip_events(
 ) -> StreamingResponse:
     sessions: sessionmaker[Session] = request.app.state.sessions
     resume_from = _parse_last_event_id(last_event_id)
-    trip_id, user_id = access.trip_id, access.user.id
-    # Reading access.user may have reopened a transaction on the request's session; end it now,
-    # or it would stay open (holding locks) for the whole life of the stream.
+    trip_id, user_id = access.trip_id, access.user_id
+    # The stream lives for minutes: release the request's session now so nothing it may have
+    # opened (a transaction, its locks) outlives this line.
     session.close()
 
     def latest() -> int:

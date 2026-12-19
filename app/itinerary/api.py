@@ -27,7 +27,7 @@ def add_item(
     body: AddItemIn, access: Editor, session: SessionDep, provider: ProviderDep
 ) -> ItineraryOut:
     fetched = service.fetch_offer(provider, body.offer_id)  # before any transaction
-    return service.add_item(session, access.trip_id, access.user.id, body.expected_version, fetched)
+    return service.add_item(session, access.trip_id, access.user_id, body.expected_version, fetched)
 
 
 @router.delete("/items/{item_id}")

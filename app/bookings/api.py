@@ -37,7 +37,7 @@ def request_booking(
     """201 with the new attempt (its status says what the provider answered), or 200 with the
     item's existing active attempt: a double click never books twice."""
     attempt, created = service.request_booking(
-        session, provider, settings, access.trip_id, item_id, access.user.id, body
+        session, provider, settings, access.trip_id, item_id, access.user_id, body
     )
     if not created:
         response.status_code = 200
