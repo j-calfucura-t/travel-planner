@@ -2,6 +2,7 @@
 
 import time
 from collections import Counter
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -174,6 +175,33 @@ def test_unknown_offer_is_422(as_user: UserClientFactory, trip: dict[str, Any]) 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "OFFER_NOT_FOUND"
     assert itinerary(ben, trip)["version"] == 1
+
+
+@pytest.mark.parametrize("offer_id", ["..", "a/b"])
+def test_odd_offer_ids_are_422_not_found(
+    as_user: UserClientFactory, trip: dict[str, Any], offer_id: str
+) -> None:
+    response = add(as_user("ben"), trip, offer_id, 1)
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "OFFER_NOT_FOUND"
+
+
+def test_quote_already_expired_by_app_clock_is_added_and_flagged(
+    as_user: UserClientFactory, trip: dict[str, Any], control: httpx.Client
+) -> None:
+    """Expiry is a booking-time rule (re-quoted in the booking review); planning keeps the
+    item and flags it. The provider quotes on a clock an hour behind the app's."""
+    an_hour_ago = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    control.put("/clock", json={"now": an_hour_ago, "frozen": True}).raise_for_status()
+    control.put(f"/offers/{HOTEL}", json={"validForSeconds": 60}).raise_for_status()
+    ben = as_user("ben")
+
+    response = add(ben, trip, HOTEL, 1)
+
+    assert response.status_code == 201, response.text
+    body = itinerary(ben, trip)
+    assert "QUOTE_EXPIRED" in {i["code"] for i in body["issues"]}
+    assert body["budget"]["lines"][0]["quote_expired"] is True
 
 
 def test_unavailable_offer_rejected(

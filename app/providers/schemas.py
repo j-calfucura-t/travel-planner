@@ -1,12 +1,24 @@
 """The contract's Offer, parsed strictly. Anything that does not match is a provider failure."""
 
+import re
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 AMOUNT_PATTERN = r"^(0|[1-9][0-9]*)\.[0-9]{2}$"
+# RFC 3339 date-time (the contract's `format: date-time`): 'T' separator, mandatory offset.
+RFC3339 = re.compile(r"^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$")
+
+
+def _rfc3339(value: object) -> datetime:
+    if not isinstance(value, str) or not RFC3339.match(value):
+        raise ValueError("must be an RFC 3339 date-time string with an offset")
+    return datetime.fromisoformat(value.upper())
+
+
+DateTime = Annotated[datetime, BeforeValidator(_rfc3339)]
 
 
 class Contract(BaseModel):
@@ -30,13 +42,13 @@ class Offer(Contract):
     description: Annotated[str, Field(min_length=1)]
     destination: Annotated[str, Field(min_length=1)]
     origin: Annotated[str, Field(min_length=1)] | None = None
-    starts_at: AwareDatetime = Field(alias="startsAt")
-    ends_at: AwareDatetime = Field(alias="endsAt")
+    starts_at: DateTime = Field(alias="startsAt")
+    ends_at: DateTime = Field(alias="endsAt")
     travelers: Annotated[int, Field(ge=1, le=20, strict=True)]
     price: Money
     revision: Annotated[str, Field(min_length=1)]
     available: Annotated[bool, Field(strict=True)]
-    valid_until: AwareDatetime = Field(alias="validUntil")
+    valid_until: DateTime = Field(alias="validUntil")
     restrictions: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -44,6 +56,15 @@ class Offer(Contract):
         if self.ends_at <= self.starts_at:
             raise ValueError("endsAt must be later than startsAt")
         return self
+
+
+class Error(BaseModel):
+    """The contract's Error body. Parsed leniently: it is used for diagnostics and to tell a
+    provider 404 from someone else's 404."""
+
+    code: str
+    message: str = ""
+    request_id: str | None = Field(default=None, alias="requestId")
 
 
 class OfferResult(BaseModel):

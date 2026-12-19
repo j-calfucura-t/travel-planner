@@ -17,8 +17,13 @@ class ProviderUnavailable(ProviderError):
     """No usable answer: provider slow, down, rate limiting, refusing us or off contract."""
 
     def __init__(
-        self, reason: UnavailableReason, detail: str = "", retry_after: int | None = None
+        self,
+        reason: UnavailableReason,
+        detail: str = "",
+        retry_after: int | None = None,
+        request_id: str | None = None,
     ) -> None:
         super().__init__(f"{reason}: {detail}" if detail else reason)
         self.reason: UnavailableReason = reason
         self.retry_after = retry_after
+        self.request_id = request_id  # the provider's requestId, when its body carried one

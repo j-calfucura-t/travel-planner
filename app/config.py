@@ -36,7 +36,9 @@ class Settings(BaseSettings):
     )
 
     @model_validator(mode="after")
-    def _require_secret(self) -> "Settings":
+    def _require_secrets(self) -> "Settings":
         if not self.session_secret:
             raise ValueError("APP_SESSION_SECRET must be set")
+        if not self.provider_token:
+            raise ValueError("PROVIDER_TOKEN must be set")
         return self
