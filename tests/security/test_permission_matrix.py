@@ -20,8 +20,10 @@ from fastapi.routing import APIRoute
 
 import app
 from app.config import Settings as AppSettings
+from app.db import make_engine, make_session_factory
 from app.main import create_app
-from tests.support.app_server import UserClientFactory
+from app.worker import run_document_sweep
+from tests.support.app_server import APP_TEST_DATABASE_URL, UserClientFactory
 from tests.support.bookings import TRAM, add_item, book_reviewed, plan_trip, review
 
 pytestmark = pytest.mark.integration
@@ -141,6 +143,9 @@ EXPECTED: dict[tuple[str, str], Call] = {
     ("GET", "/api/trips/{trip_id}/documents/{document_id}"): Call(
         "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/documents/{c.document_id}"}
     ),
+    ("GET", "/api/trips/{trip_id}/documents/{document_id}/file"): Call(
+        "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/documents/{c.document_id}/file"}
+    ),
 }
 ROUTES = sorted(EXPECTED)
 
@@ -186,7 +191,12 @@ def test_every_trip_route_declares_a_role(app_settings: AppSettings) -> None:
 
 
 @pytest.fixture
-def ctx(as_user: UserClientFactory, user_ids: dict[str, str], control: httpx.Client) -> Ctx:
+def ctx(
+    as_user: UserClientFactory,
+    user_ids: dict[str, str],
+    control: httpx.Client,
+    app_settings: AppSettings,
+) -> Ctx:
     planned = plan_trip(as_user, user_ids)  # ana organizer, ben editor, cai viewer; hotel
     ben = as_user("ben")
     booked_item_id, version = add_item(ben, planned.trip_id, TRAM, planned.version)
@@ -195,6 +205,11 @@ def ctx(as_user: UserClientFactory, user_ids: dict[str, str], control: httpx.Cli
     revision = review(ben, planned.trip_id, planned.item_id)["current"]["revision"]
     document = ben.post(f"/trips/{planned.trip_id}/documents")
     assert document.status_code == 202, document.text
+    engine = make_engine(APP_TEST_DATABASE_URL)
+    try:
+        run_document_sweep(make_session_factory(engine), app_settings)  # make it downloadable
+    finally:
+        engine.dispose()
     return Ctx(
         planned.trip_id,
         version,

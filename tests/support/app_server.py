@@ -72,8 +72,9 @@ class LiveServer:
 
 
 @pytest.fixture(scope="session")
-def app_settings(mock_url: str) -> AppSettings:
+def app_settings(mock_url: str, tmp_path_factory: pytest.TempPathFactory) -> AppSettings:
     return AppSettings(
+        documents_dir=str(tmp_path_factory.mktemp("documents")),
         database_url=APP_TEST_DATABASE_URL,
         session_secret=SESSION_SECRET,
         dev_login_enabled=True,

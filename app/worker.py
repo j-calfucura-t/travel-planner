@@ -1,5 +1,6 @@
 """Background worker: `python -m app.worker`. One loop; each pass reconciles due bookings
-and generates queued documents.
+and generates queued documents; at most once per APP_DOCUMENT_CHECK_SECONDS it also re-checks
+document files on disk.
 
 Stops between passes on SIGTERM/SIGINT; an attempt interrupted mid-check keeps its lease
 until it expires and is then checked again (every check is safe to repeat)."""
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.bookings.reconcile import check_attempt, claim_due
 from app.config import Settings
 from app.db import make_engine, make_session_factory
-from app.documents import generation
+from app.documents import generation, integrity
 from app.providers.client import ProviderClient
 from app.providers.deps import make_provider_client
 
@@ -61,6 +62,16 @@ def run_document_sweep(
     return len(claimed)
 
 
+def reconcile_document_files(
+    sessions: sessionmaker[Session], settings: Settings, now: datetime | None = None
+) -> integrity.FileReport:
+    with sessions() as session:
+        report = integrity.reconcile_files(session, settings, now or datetime.now(UTC))
+    if report.damaged or report.removed:
+        log.warning("document files: %s damaged, %s removed", report.damaged, report.removed)
+    return report
+
+
 class Worker:
     def __init__(
         self,
@@ -72,6 +83,14 @@ class Worker:
         self.sessions, self.provider, self.settings = sessions, provider, settings
         self.poll_seconds = poll_seconds
         self._stop = threading.Event()
+        self._files_checked_at: datetime | None = None
+
+    def maybe_reconcile_files(self, now: datetime) -> None:
+        interval = timedelta(seconds=self.settings.document_check_seconds)
+        if self._files_checked_at is not None and now - self._files_checked_at < interval:
+            return
+        self._files_checked_at = now
+        reconcile_document_files(self.sessions, self.settings, now)
 
     def stop(self) -> None:
         self._stop.set()
@@ -81,6 +100,7 @@ class Worker:
             try:
                 claimed = run_sweep(self.sessions, self.provider, self.settings)
                 claimed += run_document_sweep(self.sessions, self.settings)
+                self.maybe_reconcile_files(datetime.now(UTC))
             except Exception:
                 log.exception("sweep failed")
                 claimed = 0

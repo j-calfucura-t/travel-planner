@@ -56,6 +56,9 @@ services:
       APP_DEV_LOGIN_ENABLED: ${APP_DEV_LOGIN_ENABLED:-true}
       PROVIDER_BASE_URL: http://provider-mock:4010/v1
       PROVIDER_TOKEN: ${PROVIDER_TOKEN:-travel-demo-token}
+      APP_DOCUMENTS_DIR: /srv/var/documents
+    volumes:
+      - documents:/srv/var/documents:ro  # the api only reads (and verifies) published files
     ports:
       - "${API_HOST_PORT:-8000}:8000"
     healthcheck:
@@ -71,8 +74,10 @@ services:
 
   worker:
     build: .
-    command: ["python", "-m", "app.worker"]  # booking reconciliation; stops cleanly on SIGTERM
+    command: ["python", "-m", "app.worker"]  # bookings and documents; stops cleanly on SIGTERM
     environment: *app-env
+    volumes:
+      - documents:/srv/var/documents  # the only writer of document files
     stop_grace_period: 15s
     depends_on:
       migrate:
@@ -82,3 +87,4 @@ services:
 
 volumes:
   pgdata:
+  documents:

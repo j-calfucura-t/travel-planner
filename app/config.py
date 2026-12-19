@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     document_max_attempts: int = 3
     document_retry_seconds: float = 5.0
     document_lease_seconds: float = 60.0
+    document_check_seconds: float = 60.0  # how often the worker re-checks files on disk
 
     @property
     def booking_stale_after_seconds(self) -> float:

@@ -20,6 +20,10 @@ class Published:
     size_bytes: int
 
 
+def sha256_bytes(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
 def file_sha256(path: Path) -> tuple[str, int]:
     digest, size = hashlib.sha256(), 0
     with path.open("rb") as f:
@@ -53,7 +57,7 @@ def publish(root: Path, relative: str, content: bytes) -> Published:
             f.flush()
             os.fsync(f.fileno())
         sha256, size = file_sha256(tmp)
-        if sha256 != hashlib.sha256(content).hexdigest() or size != len(content):
+        if sha256 != sha256_bytes(content) or size != len(content):
             raise OSError(f"{tmp} does not hold what was written")
         _link(tmp, final)
         _fsync_dir(final.parent)

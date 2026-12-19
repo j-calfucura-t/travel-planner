@@ -5,7 +5,6 @@ retried and then reported; a crash at any point never leaves a `ready` without i
 The sweep is called directly with an explicit clock (deterministic)."""
 
 import hashlib
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -15,42 +14,17 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings as AppSettings
-from app.db import make_engine, make_session_factory
 from app.documents import generation, storage
 from app.documents.render import render_html
 from app.worker import run_document_sweep
-from tests.support.app_server import APP_TEST_DATABASE_URL, UserClientFactory
-from tests.support.bookings import TRAM, Planned, add_item, db_rows, plan_trip
+from tests.support.app_server import UserClientFactory
+from tests.support.bookings import TRAM, Planned, add_item, db_rows
 
 pytestmark = pytest.mark.integration
 
 
 class Crash(BaseException):
     """The process dies here: nothing after this point runs, no handler sees it."""
-
-
-@pytest.fixture
-def settings(app_settings: AppSettings, tmp_path: Path) -> AppSettings:
-    return app_settings.model_copy(
-        update={
-            "documents_dir": str(tmp_path / "documents"),
-            "document_retry_seconds": 0.0,
-            "document_max_attempts": 3,
-            "document_lease_seconds": 60.0,
-        }
-    )
-
-
-@pytest.fixture
-def sessions(migrated_app_db: str) -> Iterator[sessionmaker[Session]]:
-    engine = make_engine(APP_TEST_DATABASE_URL)
-    yield make_session_factory(engine)
-    engine.dispose()
-
-
-@pytest.fixture
-def planned(as_user: UserClientFactory, user_ids: dict[str, str]) -> Planned:
-    return plan_trip(as_user, user_ids)
 
 
 def request(client: httpx.Client, trip_id: str) -> dict[str, Any]:

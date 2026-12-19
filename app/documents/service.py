@@ -57,7 +57,7 @@ def latest_events(
     return {e.document_id: e for e in rows}
 
 
-def _view(document: Document, event: DocumentEvent) -> DocumentOut:
+def view(document: Document, event: DocumentEvent) -> DocumentOut:
     ready = event.status == "ready"
     return DocumentOut(
         id=document.id,
@@ -96,7 +96,7 @@ def request_document(
         latest = latest_events(session, [d.id for d in same])
         for document in same:
             if latest[document.id].status in LIVE:
-                return _view(document, latest[document.id]), False
+                return view(document, latest[document.id]), False
 
         now = _now()
         document = Document(
@@ -116,7 +116,7 @@ def request_document(
             [event, DocumentWork(document_id=document.id, attempts=0, next_attempt_at=now)]
         )
         events.record(session, trip_id, "document", str(document.id), now)
-    return _view(document, event), True
+    return view(document, event), True
 
 
 def list_documents(session: Session, trip_id: uuid.UUID) -> list[DocumentOut]:
@@ -127,7 +127,7 @@ def list_documents(session: Session, trip_id: uuid.UUID) -> list[DocumentOut]:
     ).all()
     latest = latest_events(session, [d.id for d in documents])
     session.rollback()
-    return [_view(d, latest[d.id]) for d in documents]
+    return [view(d, latest[d.id]) for d in documents]
 
 
 def get_document(session: Session, trip_id: uuid.UUID, document_id: uuid.UUID) -> DocumentOut:
@@ -137,4 +137,4 @@ def get_document(session: Session, trip_id: uuid.UUID, document_id: uuid.UUID) -
         raise not_found("Document")
     latest = latest_events(session, [document.id])
     session.rollback()
-    return _view(document, latest[document.id])
+    return view(document, latest[document.id])

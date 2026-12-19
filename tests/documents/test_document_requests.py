@@ -22,11 +22,6 @@ from tests.support.bookings import TRAM, Planned, add_item, db_rows, plan_trip
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture
-def planned(as_user: UserClientFactory, user_ids: dict[str, str]) -> Planned:
-    return plan_trip(as_user, user_ids)
-
-
 def request_document(client: httpx.Client, trip_id: str) -> httpx.Response:
     return client.post(f"/trips/{trip_id}/documents")
 
