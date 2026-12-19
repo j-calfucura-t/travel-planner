@@ -42,6 +42,14 @@ class Settings(BaseSettings):
     booking_max_checks: int = 8
     worker_poll_seconds: float = 1.0
 
+    # Documents: files live under documents_dir (a volume shared by worker and api). A failed
+    # attempt is retried after retry_seconds, doubling, up to max_attempts; an attempt that
+    # holds its lease longer than lease_seconds is presumed dead and tried again.
+    documents_dir: str = "var/documents"
+    document_max_attempts: int = 3
+    document_retry_seconds: float = 5.0
+    document_lease_seconds: float = 60.0
+
     @property
     def booking_stale_after_seconds(self) -> float:
         """A `requesting` attempt older than this lost its caller (twice the HTTP timeout)."""
