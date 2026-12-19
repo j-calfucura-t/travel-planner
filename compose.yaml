@@ -50,9 +50,9 @@ services:
   api:
     build: .
     command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
-    environment:
+    environment: &app-env
       APP_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-travel}:${POSTGRES_PASSWORD:-travel}@postgres:5432/app
-      APP_SESSION_SECRET: ${APP_SESSION_SECRET:-}  # required: the api refuses to start without it (see .env.example)
+      APP_SESSION_SECRET: ${APP_SESSION_SECRET:-}  # required: the app refuses to start without it (see .env.example)
       APP_DEV_LOGIN_ENABLED: ${APP_DEV_LOGIN_ENABLED:-true}
       PROVIDER_BASE_URL: http://provider-mock:4010/v1
       PROVIDER_TOKEN: ${PROVIDER_TOKEN:-travel-demo-token}
@@ -63,6 +63,17 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      provider-mock:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: ["python", "-m", "app.worker"]  # booking reconciliation; stops cleanly on SIGTERM
+    environment: *app-env
+    stop_grace_period: 15s
     depends_on:
       migrate:
         condition: service_completed_successfully

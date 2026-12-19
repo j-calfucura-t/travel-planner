@@ -52,3 +52,15 @@ def list_bookings(access: Viewer, session: SessionDep) -> list[AttemptOut]:
 @router.get("/bookings/{attempt_id}")
 def get_booking(attempt_id: uuid.UUID, access: Viewer, session: SessionDep) -> AttemptOut:
     return service.get_attempt(session, access.trip_id, attempt_id)
+
+
+@router.post("/bookings/{attempt_id}/check")
+def check_booking(
+    attempt_id: uuid.UUID,
+    access: Editor,
+    session: SessionDep,
+    settings: SettingsDep,
+    provider: ProviderDep,
+) -> AttemptOut:
+    """Ask the provider again now. Safe to repeat: lookups and same-key replays never book twice."""
+    return service.check_now(session, provider, settings, access.trip_id, attempt_id)

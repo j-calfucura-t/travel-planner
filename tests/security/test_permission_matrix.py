@@ -119,6 +119,9 @@ EXPECTED: dict[tuple[str, str], Call] = {
     ("GET", "/api/trips/{trip_id}/bookings/{attempt_id}"): Call(
         "viewer", 200, lambda c: {"url": f"/trips/{c.trip_id}/bookings/{c.attempt_id}"}
     ),
+    ("POST", "/api/trips/{trip_id}/bookings/{attempt_id}/check"): Call(
+        "editor", 200, lambda c: {"url": f"/trips/{c.trip_id}/bookings/{c.attempt_id}/check"}
+    ),
 }
 ROUTES = sorted(EXPECTED)
 

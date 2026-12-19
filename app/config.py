@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     booking_retry_base_seconds: float = 2.0
     booking_retry_max_seconds: float = 60.0
     booking_max_checks: int = 8
+    worker_poll_seconds: float = 1.0
 
     @property
     def booking_stale_after_seconds(self) -> float:

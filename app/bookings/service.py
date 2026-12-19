@@ -9,8 +9,10 @@ import logging
 import uuid
 from collections import defaultdict
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -41,6 +43,7 @@ from app.providers.outcomes import (
     BookingRequestError,
     CreateOutcome,
 )
+from app.providers.schemas import Booking
 from app.trips.models import Trip
 
 log = logging.getLogger("app.bookings")
@@ -314,31 +317,50 @@ def request_booking(
 # --- Recording what the provider said ------------------------------------------------------
 
 
-def _observe(outcome: CreateOutcome) -> tuple[Observation, BookingEvent]:
+@dataclass(frozen=True)
+class Seen:
+    """One answer (or non-answer) from the provider, ready to be recorded."""
+
+    observation: Observation
+    label: str  # how it was learned, e.g. "accepted", "lookup_accepted", "replay_unknown"
+    event: BookingEvent
+    retry_after: int | None = None
+
+
+def observe_create(outcome: CreateOutcome, label_prefix: str = "") -> Seen:
     """Translate a createBooking outcome into an observation plus the event fields."""
     event = BookingEvent(http_status=getattr(outcome, "http_status", None))
+    retry_after = None
     if isinstance(outcome, BookingAccepted):
-        booking = outcome.booking
-        event.provider_booking = outcome.raw
-        event.provider_booking_id = booking.id
-        if booking.failure is not None:
-            event.failure_code, event.failure_message = (
-                booking.failure.code,
-                booking.failure.message,
-            )
-        return Observation("accepted", booking.status), event
+        seen = observe_booking(outcome.booking, outcome.raw, outcome.http_status, "")
+        return Seen(seen.observation, label_prefix + "accepted", seen.event)
     event.provider_request_id = getattr(outcome, "request_id", None)
     if isinstance(outcome, BookingRejected):
         event.detail = f"{outcome.code}: {outcome.message}"
-        return Observation(REJECTION_KIND[outcome.code]), event  # type: ignore[arg-type]
-    if isinstance(outcome, BookingNotAccepted):
-        event.detail = f"retry after {outcome.retry_after}s" if outcome.retry_after else None
-        return Observation("not_accepted"), event
-    if isinstance(outcome, BookingRequestError):
+        observation = Observation(REJECTION_KIND[outcome.code])  # type: ignore[arg-type]
+    elif isinstance(outcome, BookingNotAccepted):
+        retry_after = outcome.retry_after
+        event.detail = f"retry after {retry_after}s" if retry_after else None
+        observation = Observation("not_accepted")
+    elif isinstance(outcome, BookingRequestError):
         event.detail = f"HTTP {outcome.http_status} {outcome.code or ''}".strip()
-        return Observation("request_error"), event
-    event.detail = outcome.detail
-    return Observation("unknown"), event
+        observation = Observation("request_error")
+    else:
+        event.detail = outcome.detail
+        observation = Observation("unknown")
+    return Seen(observation, label_prefix + observation.kind, event, retry_after)
+
+
+def observe_booking(booking: Booking, raw: dict[str, Any], http_status: int, label: str) -> Seen:
+    """A provider Booking we read (create response, lookup by reference or by id)."""
+    event = BookingEvent(
+        http_status=http_status,
+        provider_booking=raw,
+        provider_booking_id=booking.id,
+    )
+    if booking.failure is not None:
+        event.failure_code, event.failure_message = booking.failure.code, booking.failure.message
+    return Seen(Observation("accepted", booking.status), label, event)
 
 
 def backoff(settings: Settings, checks: int) -> timedelta:
@@ -351,26 +373,60 @@ def backoff(settings: Settings, checks: int) -> timedelta:
 def record_outcome(
     session: Session, settings: Settings, attempt_id: uuid.UUID, outcome: CreateOutcome
 ) -> str:
-    """Transaction C: append what was seen and decide when to look again. Returns the status."""
-    observation, event = _observe(outcome)
+    """Transaction C of a booking request: record the provider's answer to the first call."""
+    return apply(session, settings, attempt_id, observe_create(outcome), _now(), counted=False)
+
+
+def apply(
+    session: Session,
+    settings: Settings,
+    attempt_id: uuid.UUID,
+    seen: Seen,
+    now: datetime,
+    *,
+    counted: bool,
+) -> str:
+    """Append what was seen as a new event and decide when to look again, in one transaction.
+
+    `counted` checks (the sweep's) count towards booking_max_checks: an attempt still uncertain
+    after that many becomes `unresolved`, and a `not_accepted` one stops being retried
+    automatically. Returns the attempt's status afterwards."""
     work = session.scalar(
         select(BookingWork).where(BookingWork.attempt_id == attempt_id).with_for_update()
     )
     before = current_status(session, attempt_id)
-    after = next_status(before, observation)
-    if observation.kind == "conflict":
+    after = next_status(before, seen.observation)
+    checks = (work.checks if work else 0) + (1 if counted else 0)
+    exhausted = counted and checks >= settings.booking_max_checks
+    if exhausted and after in ("requesting", "unknown"):
+        after = "unresolved"
+    if seen.observation.kind == "conflict":
         log.error(
-            "booking %s got %s: app bug or earlier acceptance; adopting", attempt_id, event.detail
+            "booking %s got %s: app bug or earlier acceptance; adopting",
+            attempt_id,
+            seen.event.detail,
         )
-    now = _now()
+    event = seen.event
     event.attempt_id, event.status, event.observation, event.created_at = (
         attempt_id,
         after,
-        observation.kind,
+        seen.label,
         now,
     )
     session.add(event)
-    _schedule(session, settings, attempt_id, work, after, observation, outcome, now)
+    keeps_checking = after in ("pending", "unknown") or (after == "not_accepted" and not exhausted)
+    if not keeps_checking:
+        session.execute(delete(BookingWork).where(BookingWork.attempt_id == attempt_id))
+    else:
+        delay = timedelta(0) if seen.observation.kind == "conflict" else backoff(settings, checks)
+        if seen.retry_after:
+            delay = max(delay, timedelta(seconds=seen.retry_after))
+        if work is None:
+            session.add(
+                BookingWork(attempt_id=attempt_id, next_check_at=now + delay, checks=checks)
+            )
+        else:
+            work.next_check_at, work.checks, work.leased_until = now + delay, checks, None
     if after != before:
         trip_id = session.get_one(BookingAttempt, attempt_id).trip_id
         events.record(session, trip_id, "booking", str(attempt_id), now)
@@ -378,26 +434,17 @@ def record_outcome(
     return after
 
 
-def _schedule(
+def check_now(
     session: Session,
+    provider: ProviderClient,
     settings: Settings,
+    trip_id: uuid.UUID,
     attempt_id: uuid.UUID,
-    work: BookingWork | None,
-    status: str,
-    observation: Observation,
-    outcome: CreateOutcome,
-    now: datetime,
-) -> None:
-    if status not in ("pending", "unknown", "not_accepted"):
-        session.execute(delete(BookingWork).where(BookingWork.attempt_id == attempt_id))
-        return
-    checks = work.checks if work else 0
-    delay = backoff(settings, checks)
-    if observation.kind == "conflict":
-        delay = timedelta(0)
-    if isinstance(outcome, BookingNotAccepted) and outcome.retry_after:
-        delay = max(delay, timedelta(seconds=outcome.retry_after))
-    if work is None:
-        session.add(BookingWork(attempt_id=attempt_id, next_check_at=now + delay, checks=checks))
-    else:
-        work.next_check_at, work.leased_until = now + delay, None
+) -> AttemptOut:
+    """'Check again': reconcile one attempt immediately (does not count towards the limit)."""
+    from app.bookings.reconcile import check_attempt  # reconcile builds on this module
+
+    get_attempt(session, trip_id, attempt_id)  # 404 unless it belongs to this trip
+    session.rollback()
+    check_attempt(session, provider, settings, attempt_id, _now(), counted=False)
+    return get_attempt(session, trip_id, attempt_id)
