@@ -12,6 +12,7 @@ from typing import Any
 from app.assistant.llm.base import Message, Reply, ToolCall, ToolSpec, Usage
 
 TRIP_ID = re.compile(r"Current trip id: ([0-9a-f-]{36})")
+ANY_UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
 OFFER_ID = re.compile(r"\b(?:act|htl|flt|trn)-[a-z]{3}-[a-z0-9-]+\b")
 CATEGORIES = {
     "accommodation": ("hotel", "stay", "accommodation", "sleep", "room"),
@@ -99,6 +100,9 @@ class FakeLLM:
         trip_id = match.group(1) if match else ""
         last_user = max(i for i, m in enumerate(messages) if m.role == "user")
         question = messages[last_user].text.lower()
+        named = ANY_UUID.search(question)  # a trip id in the question takes precedence
+        if named:
+            trip_id = named.group(0)
         results = {m.tool_name: m for m in messages[last_user + 1 :] if m.role == "tool"}
         usage = Usage(len(system) // 4 + sum(len(m.text) for m in messages) // 4, 50)
 

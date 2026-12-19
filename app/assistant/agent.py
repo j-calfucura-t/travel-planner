@@ -31,6 +31,7 @@ class AgentResult:
     model: str
     tool_calls: list[ToolCallRecord] = field(default_factory=list)
     usage: Usage = field(default_factory=Usage)
+    transcript: list[Message] = field(default_factory=list)  # full messages, for evals and logs
 
     @property
     def complete(self) -> bool:
@@ -80,7 +81,8 @@ async def _loop(
     listed = (await client.list_tools()).tools
     tools = [ToolSpec(t.name, t.description or "", dict(t.input_schema)) for t in listed]
     names = {t.name for t in tools}
-    messages = list(history)
+    messages = result.transcript
+    messages.extend(history)
     for _ in range(max_steps):
         reply = await llm.generate(system, messages, tools)
         result.usage += reply.usage

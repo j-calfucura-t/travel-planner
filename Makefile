@@ -34,7 +34,7 @@ type: ## mypy (strict)
 test: db ## Unit + integration tests (starts Postgres)
 	uv run pytest
 
-test-llm: ## Model-backed evals (needs GEMINI_API_KEY)
+test-llm: ## Assistant evals on Gemini (needs GEMINI_API_KEY; 7 cases, throttled by EVAL_THROTTLE_SECONDS=10)
 	uv run pytest -m llm
 
 check: lint type test ## Everything that must pass before claiming done
