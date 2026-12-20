@@ -166,7 +166,7 @@ function SearchResults({
             {!r.within_budget && <span className="warn"> · over the remaining budget</span>}
             {!r.fits_window && <span className="warn"> · outside the destination's dates</span>}
             {r.restrictions.length > 0 && <div>Restrictions: {r.restrictions.join("; ")}</div>}
-            {r.reasons.length > 0 && <div>Why here: {r.reasons.join("; ")}</div>}
+            {r.reasons.length > 0 && <div>Why here: {r.reasons.join(" ")}</div>}
             {r.conflicts.length > 0 && (
               <div className="warn">Conflicts: {r.conflicts.join("; ")}</div>
             )}

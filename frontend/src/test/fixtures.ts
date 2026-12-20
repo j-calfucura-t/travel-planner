@@ -98,7 +98,7 @@ export function makeResult(offerId: string, title: string, over: Partial<SearchR
     travelers: 2,
     provider_id: "act-lis",
     revision: "r1",
-    reasons: ["Fits the destination's dates", "Within the remaining budget"],
+    reasons: ["Fits the destination's dates.", "Within the remaining budget."],
     conflicts: [],
     fits_window: true,
     within_budget: true,

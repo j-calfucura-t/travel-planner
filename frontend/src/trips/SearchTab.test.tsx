@@ -39,6 +39,18 @@ test("a complete search shows prices, schedule, availability, restrictions and w
   expect(screen.getByRole("status").textContent).toMatch(/all suppliers answered/i);
 });
 
+test("ranking reasons read as sentences, without doubled punctuation", async () => {
+  // The server writes each reason as a full sentence (app/search/ranking.py).
+  const reasons = ["Fits Porto dates (2027-03-01 to 2027-03-05).", "Within the remaining budget (900.00 USD left)."];
+  await searchWith(makeSearch({ results: [makeResult("o1", "Tile workshop", { reasons })] }));
+
+  const row = (await screen.findByText("Tile workshop")).closest("li")!;
+  expect(row.textContent).toContain(
+    "Fits Porto dates (2027-03-01 to 2027-03-05). Within the remaining budget (900.00 USD left).",
+  );
+  expect(row.textContent).not.toContain(".;");
+});
+
 test("shows freshness: when it was searched and until when the quotes hold, not as bookings", async () => {
   await searchWith(makeSearch({ results: [makeResult("o1", "Tile workshop")] }));
 
