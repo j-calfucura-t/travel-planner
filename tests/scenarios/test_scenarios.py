@@ -2,7 +2,7 @@
 
 import pytest
 
-from scripts.demo import lost_response, no_duplicates
+from scripts.demo import lost_response, no_duplicates, price_change
 from tests.scenarios.conftest import RunScenario
 
 pytestmark = pytest.mark.integration
@@ -19,4 +19,11 @@ def test_concurrent_and_retried_bookings_make_one_provider_booking(
     run_scenario: RunScenario,
 ) -> None:
     report = run_scenario(no_duplicates.TITLE, no_duplicates.run)
+    assert report.ok, report.summary()
+
+
+def test_changed_terms_need_confirmation_and_booked_price_is_kept(
+    run_scenario: RunScenario,
+) -> None:
+    report = run_scenario(price_change.TITLE, price_change.run)
     assert report.ok, report.summary()
