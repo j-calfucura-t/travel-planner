@@ -1,3 +1,6 @@
+# Demo and development stack, not a deployment: by default it enables "log in as" (anyone can act
+# as any test user) and the provider mock's /_control fault plane, and publishes Postgres, the
+# mock and the API on host ports. See README "Proposed deployment" for a production setup.
 name: travel-planner
 
 services:

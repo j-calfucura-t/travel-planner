@@ -236,13 +236,13 @@ every one, with demo defaults. The ones that matter most:
 
 | Variable | Default | Notes |
 |---|---|---|
-| `APP_SESSION_SECRET` | demo value | Signs session cookies; required. Use a long random value outside demos |
+| `APP_SESSION_SECRET` | demo value | Signs session cookies and MCP tokens; required. Without dev login the app refuses to start unless it is a private value of 32+ characters |
 | `PROVIDER_BASE_URL`, `PROVIDER_TOKEN` | the mock | The only way the app reaches the provider |
 | `PROVIDER_CONNECT_TIMEOUT_SECONDS`, `PROVIDER_READ_TIMEOUT_SECONDS` | 2, 5 | A timeout on a booking call means `unknown` |
 | `APP_BOOKING_MAX_CHECKS` | 8 | Reconciliation checks before `unresolved` |
 | `APP_LLM_PROVIDER`, `GEMINI_API_KEY`, `APP_GEMINI_MODEL` | `fake`, empty, `gemini-3.5-flash-lite` | Assistant model |
-| `APP_DEV_LOGIN_ENABLED`, `MOCK_CONTROL_ENABLED` | true | Test identities and the fault plane; both off outside demos |
-| `APP_COOKIE_SECURE` | false | true behind HTTPS |
+| `APP_DEV_LOGIN_ENABLED`, `MOCK_CONTROL_ENABLED` | true (compose) | "Log in as" (and the user list it needs) and the fault plane; both off outside demos |
+| `APP_COOKIE_SECURE` | false | true behind HTTPS; required when dev login is off |
 
 The failure demos also read `DEMO_API_URL`, `DEMO_CONTROL_URL`, `DEMO_CONTROL_TOKEN` and
 `DEMO_MCP_URL`; their defaults match the compose stack.
@@ -295,6 +295,11 @@ application image run three ways (api, worker, migrate), a static frontend and P
   stream; that's fine at this size, and `LISTEN/NOTIFY` would be the next step.
 - **Frontend testing:** component tests (vitest) and smoke tests through nginx only. There are no
   browser end-to-end tests.
+- **Security hardening not done** (from the security review): sessions are stateless, so logout
+  does not revoke a stolen cookie before its 12-hour expiry (removal from a trip still takes
+  effect at once); there is no rate limiting, including on the assistant, where each question
+  costs a model call. Adding members needs the user list, which exists only with dev login; a
+  deployment would look people up through its identity provider.
 
 ## Repository layout
 

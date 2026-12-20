@@ -63,6 +63,9 @@
   `openAPI.json`, and a test pins the contract's sha256.
 - **The contract-reviewer subagent** reviewed the mock and the provider client five times. Its
   findings became failing tests, then fixes (see below).
+- **The security-reviewer subagent** audited every trip route, stream, download and MCP tool
+  once, at the end (2026-12-20). It found no access for nonmembers or viewers and no cross-trip
+  id access, and reported four issues; each became a failing test, then a fix (see below).
 - **Real model runs.** `make test-llm` runs seven grounded eval cases on Gemini (7/7 on
   2026-12-19). The stand-in model hid a protocol bug that only a real run exposed.
 - **End to end.** All seven `make demo-*` scenarios ran against the compose stack through
@@ -85,11 +88,16 @@
 | 2026-12-20 | Supplier-down plan: "all suppliers rate-limited gives 429" | The mock answers 503 when several suppliers fail; 429 only when one supplier was queried | Reading the mock while writing the scenario | Demo uses the operation-level 429; `31b9f31` |
 | 2026-12-20 | README draft | Invented assistant eval case names; said any 5xx means `unknown` (429/503 mean `not_accepted`); misdescribed the smoke tests | Checking each claim against code before committing | Corrected in `ac35ed9` |
 | 2026-12-20 | architecture.md booking state diagram | Wrong transitions (5xx → unknown; conflict moving `unresolved` back to `unknown`) | Comparing it with `app/bookings/transitions.py` | Corrected in `8a73325` |
+| 2026-12-20 | Assistant endpoint | Without `APP_MCP_URL`, the MCP address (and the bearer token sent there) came from the request's Host header: a forged Host made the server connect where the caller chose | security-reviewer | `5218a5a` |
+| 2026-12-20 | Auth routes | The user list was served to anonymous callers even with "log in as" turned off | security-reviewer | `a8e2a65` |
+| 2026-12-20 | Settings validation | The app accepted the published demo session secret outside a demo; and a refused startup echoed every setting's value (the tail of a real key showed up while testing the fix) | security-reviewer; then running the fix against the compose image | `d62895c` |
+| 2026-12-20 | Test fixture for `/_control` | Reset the mock only on setup, so an injected fault leaked into later tests (25 errors when two folders ran together; `make check` hid it) | Running affected folders on their own while fixing the above | `de86635` |
 
 ## Limitations
 
-- **The security-reviewer subagent was never run.** Authorization is proven by tests instead:
-  the route and MCP permission matrices (`tests/security/`) and `demo-permissions`.
+- **The security review was a single read-only pass** (code tracing plus `tests/security`). It
+  did not cover dependency vulnerabilities, container hardening or prompt injection beyond the
+  tools being read-only.
 - **No real-browser walkthrough yet.** The frontend is covered by component tests (vitest) and
   smoke tests through nginx only.
 - **The Mermaid diagrams in architecture.md have not been rendered;** their syntax was checked by
