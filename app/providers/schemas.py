@@ -8,6 +8,9 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 AMOUNT_PATTERN = r"^(0|[1-9][0-9]*)\.[0-9]{2}$"
+# The contract allows any size; money is stored as NUMERIC(12,2) (ADR 0018). A larger amount
+# is refused here like any other unusable value, so it never reaches the database.
+MAX_AMOUNT = Decimal("9999999999.99")
 # RFC 3339 date-time (the contract's `format: date-time`): 'T' separator, mandatory offset.
 RFC3339 = re.compile(r"^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$")
 
@@ -28,6 +31,12 @@ class Contract(BaseModel):
 class Money(Contract):
     amount_text: str = Field(alias="amount", pattern=AMOUNT_PATTERN)
     currency: Literal["USD"]
+
+    @model_validator(mode="after")
+    def _storable(self) -> Self:
+        if Decimal(self.amount_text) > MAX_AMOUNT:
+            raise ValueError(f"amount is larger than {MAX_AMOUNT}, the most this app can store")
+        return self
 
     @property
     def amount(self) -> Decimal:

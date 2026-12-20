@@ -227,3 +227,19 @@ def test_failures_log_status_code_and_provider_request_id(caplog: pytest.LogCapt
     assert "503" in caplog.text
     assert "PROVIDER_UNAVAILABLE" in caplog.text
     assert "req-abc123" in caplog.text
+
+
+def test_amount_too_large_to_store_is_malformed() -> None:
+    """The contract allows any size; NUMERIC(12,2) does not. Refuse it here, not with a 500."""
+    offer = {**VALID_OFFER, "price": {"amount": "10000000000.00", "currency": "USD"}}
+    client, _ = scripted(lambda r: httpx.Response(200, json=offer))
+    with client, pytest.raises(ProviderUnavailable) as caught:
+        client.get_offer(HOTEL)
+    assert caught.value.reason == "malformed"
+
+
+def test_largest_storable_amount_is_accepted() -> None:
+    offer = {**VALID_OFFER, "price": {"amount": "9999999999.99", "currency": "USD"}}
+    client, _ = scripted(lambda r: httpx.Response(200, json=offer))
+    with client:
+        assert client.get_offer(HOTEL).offer.price.amount == Decimal("9999999999.99")
