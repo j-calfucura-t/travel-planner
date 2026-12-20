@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import openapi from "../api/openapi.json";
@@ -85,6 +85,25 @@ test("requesting a document shows what the server queued", async () => {
 
   expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
   expect((await screen.findByText(/Requested/)).textContent).toMatch(/waiting/i);
+});
+
+test("the request confirmation follows the document's live status, not the status at request time", async () => {
+  let requested = false;
+  mockFetch({
+    [LIST]: () => json(200, requested ? [doc("d9", "ready")] : []),
+    [REQUEST]: () => {
+      requested = true;
+      return json(202, doc("d9", "queued"));
+    },
+  });
+  renderWithQuery(<DocumentsTab trip={makeTrip()} />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Generate a document" }));
+
+  await waitFor(() => expect(card("d9").textContent).toMatch(/ready/i));
+  const confirmation = screen.getByText(/Requested/).textContent;
+  expect(confirmation).not.toMatch(/waiting/i);
+  expect(confirmation).toMatch(/ready/i);
 });
 
 test("a failed document offers to generate again", async () => {

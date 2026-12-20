@@ -40,6 +40,10 @@ export function DocumentsTab({ trip }: { trip: Trip }) {
     mutationFn: () => api<TripDocument>("POST", `/api/trips/${trip.id}/documents`),
     onSettled: () => queryClient.invalidateQueries({ queryKey: documentsKey(trip.id) }),
   });
+  // The POST reply is a snapshot (usually "queued"); show the polled copy once the list has it.
+  const requested = generate.data
+    ? (documents.data?.find((d) => d.id === generate.data.id) ?? generate.data)
+    : undefined;
 
   return (
     <section>
@@ -56,10 +60,10 @@ export function DocumentsTab({ trip }: { trip: Trip }) {
         </button>
       )}
       <ErrorNotice error={generate.error} />
-      {generate.data && (
+      {requested && (
         <p className="saved">
-          Requested: document for trip version {generate.data.trip_version} —{" "}
-          {labelOf(generate.data)}.
+          Requested: document for trip version {requested.trip_version} —{" "}
+          {labelOf(requested)}.
         </p>
       )}
       <ErrorNotice error={documents.error} />
