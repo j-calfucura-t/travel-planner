@@ -10,12 +10,15 @@ demo code, never application code). The same function runs:
   the worker's sweeps itself.
 """
 
+import hashlib
 import os
+import subprocess
 import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -107,9 +110,42 @@ class Env:
         """Let background work (the worker) happen until `done()` or timeout."""
         raise NotImplementedError
 
+    def stop_worker(self) -> None:
+        """Stop the background worker (bookings and documents) until `start_worker`."""
+        raise NotImplementedError
+
+    def start_worker(self) -> None:
+        raise NotImplementedError
+
+    def damage_document(self, sha256: str) -> str:
+        """Change one byte's worth of the stored document file with this hash, behind the
+        app's back (a disk fault). Returns the file's name."""
+        raise NotImplementedError
+
     def close(self) -> None:
         for client in self._clients:
             client.close()
+
+
+def damage_file(root: Path, sha256: str) -> str:
+    """Append a byte to the file under `root` whose content has this hash; return its name."""
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == sha256:
+            with path.open("ab") as file:
+                file.write(b" ")
+            return path.name
+    raise FileNotFoundError(f"no document file with sha256 {sha256} under {root}")
+
+
+# The same function, run inside the worker container (which owns the documents volume).
+_DAMAGE_IN_CONTAINER = (
+    "import hashlib, pathlib, sys\n"
+    "for p in sorted(pathlib.Path(sys.argv[1]).rglob('*')):\n"
+    "    if p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == sys.argv[2]:\n"
+    "        p.open('ab').write(b' '); print(p.name); break\n"
+    "else:\n"
+    "    sys.exit('no document file with that hash')\n"
+)
 
 
 class ComposeEnv(Env):
@@ -122,6 +158,30 @@ class ComposeEnv(Env):
                 return False
             time.sleep(0.5)
         return True
+
+    def _compose(self, *args: str) -> str:
+        done = subprocess.run(["docker", "compose", *args], capture_output=True, text=True)
+        if done.returncode != 0:
+            raise RuntimeError(f"docker compose {' '.join(args)} failed: {done.stderr.strip()}")
+        return done.stdout.strip()
+
+    def stop_worker(self) -> None:
+        self._compose("stop", "worker")
+
+    def start_worker(self) -> None:
+        self._compose("up", "-d", "--wait", "worker")
+
+    def damage_document(self, sha256: str) -> str:
+        return self._compose(
+            "exec",
+            "-T",
+            "worker",
+            "python",
+            "-c",
+            _DAMAGE_IN_CONTAINER,
+            "/srv/var/documents",
+            sha256,
+        )
 
 
 def new_trip(env: Env, name: str, members: dict[str, str]) -> tuple[str, int]:

@@ -3,6 +3,7 @@
 import pytest
 
 from scripts.demo import (
+    document_recovery,
     edit_conflict,
     lost_response,
     no_duplicates,
@@ -52,4 +53,11 @@ def test_a_failing_supplier_gives_partial_results_and_a_down_provider_says_so(
     run_scenario: RunScenario,
 ) -> None:
     report = run_scenario(supplier_down.TITLE, supplier_down.run)
+    assert report.ok, report.summary()
+
+
+def test_documents_wait_for_the_worker_and_a_damaged_file_is_never_served(
+    run_scenario: RunScenario,
+) -> None:
+    report = run_scenario(document_recovery.TITLE, document_recovery.run)
     assert report.ok, report.summary()

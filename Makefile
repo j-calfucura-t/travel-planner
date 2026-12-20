@@ -4,7 +4,7 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 	openapi frontend-install frontend-check frontend-dev smoke-frontend demo-all
 
 # Failure demos (README "Failure scenarios"): make demo-<name> runs scripts/demo/<name>.py
-DEMOS = lost-response no-duplicates price-change edit-conflict permissions supplier-down
+DEMOS = lost-response no-duplicates price-change edit-conflict permissions supplier-down document-recovery
 
 # Node runs locally when npm is on PATH, otherwise in a node:22 container (ADR 0016).
 # Both use frontend/node_modules (a glibc image, so it also works with a local Linux Node).

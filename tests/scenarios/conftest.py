@@ -4,6 +4,7 @@ retries scheduled after a backoff are due."""
 
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import httpx
 import pytest
@@ -14,7 +15,7 @@ from app.db import make_engine, make_session_factory
 from app.providers.client import ProviderClient
 from app.providers.deps import make_provider_client
 from app.worker import run_document_sweep, run_sweep
-from scripts.demo.harness import Env, Report, Scenario
+from scripts.demo.harness import Env, Report, Scenario, damage_file
 from tests.support.app_server import APP_TEST_DATABASE_URL
 
 pytestmark = pytest.mark.integration
@@ -31,8 +32,11 @@ class InProcessEnv(Env):
     ) -> None:
         super().__init__(f"{api_url}/api", control, f"{api_url}/mcp/")
         self.sessions, self.provider, self.settings = sessions, provider, settings
+        self.worker_running = True
 
     def settle(self, done: Callable[[], bool], timeout: float = 30) -> bool:
+        if not self.worker_running:
+            return done()  # nothing happens in the background while the worker is stopped
         for _ in range(5):
             if done():
                 return True
@@ -40,6 +44,15 @@ class InProcessEnv(Env):
             run_sweep(self.sessions, self.provider, self.settings, now=later)
             run_document_sweep(self.sessions, self.settings, now=later)
         return done()
+
+    def stop_worker(self) -> None:
+        self.worker_running = False
+
+    def start_worker(self) -> None:
+        self.worker_running = True
+
+    def damage_document(self, sha256: str) -> str:
+        return damage_file(Path(self.settings.documents_dir), sha256)
 
 
 @pytest.fixture
