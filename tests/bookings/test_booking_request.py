@@ -251,6 +251,24 @@ def test_booking_an_item_of_another_trip_is_404(
     assert response.status_code == 404
 
 
+def test_ids_from_another_trip_are_404_even_for_a_member_of_both(
+    as_user: UserClientFactory, user_ids: dict[str, str], planned: Planned
+) -> None:
+    """ben edits both trips, so only the check that the id belongs to the trip in the path
+    stops him reaching trip B's booking or item through trip A's routes."""
+    ben = as_user("ben")
+    other = plan_trip(as_user, user_ids)
+    booked = book_reviewed(ben, other.trip_id, other.item_id)
+    assert booked.status_code == 201, booked.text
+    attempt_id = booked.json()["id"]
+    base = f"/trips/{planned.trip_id}"
+
+    assert ben.get(f"{base}/bookings/{attempt_id}").status_code == 404
+    assert ben.post(f"{base}/bookings/{attempt_id}/check").status_code == 404
+    assert ben.get(f"{base}/itinerary/items/{other.item_id}/booking-review").status_code == 404
+    assert ben.get(f"/trips/{other.trip_id}/bookings/{attempt_id}").status_code == 200
+
+
 def test_attempts_and_events_reject_update_and_delete(
     as_user: UserClientFactory, planned: Planned
 ) -> None:
