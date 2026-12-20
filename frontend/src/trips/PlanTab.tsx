@@ -111,9 +111,13 @@ export function PlanTab({ trip }: { trip: Trip }) {
                       Move {item.title} down
                     </button>
                   )}
-                  <button disabled={write.isPending} onClick={() => remove(item)}>
-                    Remove {item.title}
-                  </button>
+                  {item.booking?.active ? (
+                    <small> Booked items stay in the plan; see Bookings.</small>
+                  ) : (
+                    <button disabled={write.isPending} onClick={() => remove(item)}>
+                      Remove {item.title}
+                    </button>
+                  )}
                 </span>
               )}
             </li>
@@ -195,8 +199,9 @@ function OutcomeNotice({ outcome }: { outcome: Outcome | null }) {
   if (outcome.kind === "saved") return <p className="saved">Saved (version {outcome.version}).</p>;
   return (
     <div role="alert" className="error">
-      <strong>Not saved: {outcome.label}.</strong> {outcome.error.message} {outcome.now}{" "}
-      Reapply your change if you still want it.
+      <strong>Not saved: {outcome.label}.</strong> {outcome.error.message} {outcome.now}
+      {/* Only a stale version is worth retrying; other refusals (BOOKING_ACTIVE) would repeat. */}
+      {outcome.error.code === "VERSION_CONFLICT" && " Reapply your change if you still want it."}
     </div>
   );
 }

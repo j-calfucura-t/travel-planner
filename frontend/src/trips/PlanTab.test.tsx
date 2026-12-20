@@ -86,6 +86,7 @@ test("a conflict is not reported as saved: it explains and shows the current pla
   expect(banner.textContent).toContain("version 8");
   expect(await screen.findByText("Wine tasting")).toBeTruthy(); // the current plan, from the 409
   expect(screen.queryByText(/^Saved/)).toBeNull();
+  expect(banner.textContent).toContain("Reapply your change if you still want it.");
 });
 
 test("removing an option with an active booking explains why it stays", async () => {
@@ -102,8 +103,27 @@ test("removing an option with an active booking explains why it stays", async ()
 
   await userEvent.click(await screen.findByRole("button", { name: "Remove Old town walk" }));
 
-  expect((await screen.findByRole("alert")).textContent).toContain("cannot be removed");
+  const banner = await screen.findByRole("alert");
+  expect(banner.textContent).toContain("cannot be removed");
+  expect(banner.textContent).not.toMatch(/reapply/i); // retrying would be refused again
   expect(screen.getByText("Old town walk")).toBeTruthy();
+});
+
+test("an option with an active booking offers no Remove button", async () => {
+  const booked = makeItem("i3", "Hotel", {
+    booking: { attempt_id: "a1", status: "confirmed", active: true, booked_price: { amount: "300.00", currency: "USD" } },
+  });
+  const released = makeItem("i4", "Ferry", {
+    booking: { attempt_id: "a2", status: "failed", active: false, booked_price: { amount: "80.00", currency: "USD" } },
+  });
+  mockFetch({ [ITINERARY]: makeItinerary([walk, booked, released]) });
+  renderWithQuery(<PlanTab trip={makeTrip()} />);
+
+  await screen.findByText("Hotel");
+  expect(screen.queryByRole("button", { name: "Remove Hotel" })).toBeNull();
+  expect(screen.getByText("Hotel").closest("li")!.textContent).toMatch(/booked items stay in the plan/i);
+  expect(screen.getByRole("button", { name: "Remove Ferry" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Remove Old town walk" })).toBeTruthy();
 });
 
 test("editing the trip sends the trip version; a conflict shows the current values", async () => {
