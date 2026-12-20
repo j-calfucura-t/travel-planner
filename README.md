@@ -17,6 +17,7 @@ once its file is written and hashed. A stale edit is refused with the current st
 - **Architecture (shape, flows, decisions and alternatives, failure model):** [docs/architecture.md](docs/architecture.md).
 - **Decisions:** [docs/decisions/](docs/decisions/README.md) (19 ADRs).
 - **Assumptions and contract ambiguities:** [docs/assumptions.md](docs/assumptions.md).
+- **Every PRD acceptance criterion and the tests, demos and evals that prove it:** [docs/prd-evidence.md](docs/prd-evidence.md).
 - **How AI was used, and the development harness:** [docs/ai-usage.md](docs/ai-usage.md).
 
 ## Contents
@@ -213,6 +214,8 @@ running; `make demo-all` runs them all. The same scenario code runs as an automa
 Each run creates a new trip; `make reset` empties the compose databases.
 
 ## Guarantees and where they are proven
+
+The main guarantees are below. For every PRD acceptance criterion, with its evidence and the known gaps, see [docs/prd-evidence.md](docs/prd-evidence.md).
 
 | Guarantee | How | Proof |
 |---|---|---|
