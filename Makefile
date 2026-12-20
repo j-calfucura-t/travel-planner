@@ -1,7 +1,10 @@
 export PATH := $(HOME)/.local/bin:$(PATH)
 
 .PHONY: help up down db logs reset lint format type test test-llm check mock migrate revision api \
-	openapi frontend-install frontend-check frontend-dev smoke-frontend
+	openapi frontend-install frontend-check frontend-dev smoke-frontend demo-all
+
+# Failure demos (README "Failure scenarios"): make demo-<name> runs scripts/demo/<name>.py
+DEMOS = lost-response
 
 # Node runs locally when npm is on PATH, otherwise in a node:22 container (ADR 0016).
 # Both use frontend/node_modules (a glibc image, so it also works with a local Linux Node).
@@ -77,3 +80,13 @@ smoke-frontend: ## Smoke tests through nginx against the compose stack (starts i
 
 frontend-dev: ## Vite dev server on :5173 proxying /api to :8000 (needs local Node; run `make api` too)
 	cd frontend && npm install --no-fund --no-audit && npm run dev
+
+demo-all: ## Every failure demo against the compose stack (or one: make demo-lost-response)
+	@for demo in $(DEMOS); do $(MAKE) --no-print-directory demo-$$demo || exit 1; done
+
+demo-%: stack-up
+	@test -f scripts/demo/$(subst -,_,$*).py || (echo "no demo '$*'; try: $(DEMOS)" && exit 1)
+	uv run python -m scripts.demo.$(subst -,_,$*)
+
+stack-up:
+	@docker compose up -d --build --wait frontend worker >/dev/null
