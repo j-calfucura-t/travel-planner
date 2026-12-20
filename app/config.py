@@ -5,10 +5,17 @@ from typing import Literal
 from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Secrets published in this repository (.env.example, tests): never acceptable outside a demo.
+KNOWN_DEMO_SECRETS = frozenset({"change-me-demo-only-secret", "test-session-secret"})
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix="APP_", env_file=".env", extra="ignore", populate_by_name=True
+        env_prefix="APP_",
+        env_file=".env",
+        extra="ignore",
+        populate_by_name=True,
+        hide_input_in_errors=True,  # a refused startup is logged: never echo secret values
     )
 
     database_url: str = "postgresql+psycopg://travel:travel@localhost:5433/app"
@@ -87,4 +94,15 @@ class Settings(BaseSettings):
             raise ValueError("PROVIDER_TOKEN must be set")
         if self.llm_provider == "gemini" and not self.gemini_api_key:
             raise ValueError("GEMINI_API_KEY must be set when APP_LLM_PROVIDER=gemini")
+        if not self.dev_login_enabled:  # not a demo: refuse demo-grade security settings
+            if len(self.session_secret) < 32 or self.session_secret in KNOWN_DEMO_SECRETS:
+                raise ValueError(
+                    "APP_SESSION_SECRET must be a private value of at least 32 characters "
+                    "unless APP_DEV_LOGIN_ENABLED=true (anyone who knows it can forge sessions)"
+                )
+            if not self.cookie_secure:
+                raise ValueError(
+                    "APP_COOKIE_SECURE must be true unless APP_DEV_LOGIN_ENABLED=true "
+                    "(serve the app over HTTPS)"
+                )
         return self
