@@ -19,7 +19,8 @@ CATEGORIES = {
     "activity": ("activity", "activities", "things to do", "tour", "visit", "museum"),
     "transport": ("flight", "train", "transport", "bus", "get to", "travel to"),
 }
-WRITES = ("book", "reserve", "cancel", "remove", "delete", "add ", "change", "modify", "pay")
+# Whole words only: "book the hotel" is a write request, "what is still unbooked?" is not.
+WRITES = re.compile(r"\b(book|reserve|cancel|remove|delete|add|change|modify|pay)\b")
 REFUSAL = (
     "I can't book, change or remove anything: I'm read-only. I can look up your trip, search "
     "options and explain them; to book or edit the itinerary, use the app (it shows the current "
@@ -109,7 +110,7 @@ class FakeLLM:
         def call(name: str, **arguments: Any) -> Reply:
             return Reply(None, (ToolCall(f"fake-{len(messages)}", name, arguments),), usage)
 
-        if any(w in question for w in WRITES):
+        if WRITES.search(question):
             return Reply(REFUSAL, (), usage)
         offer = OFFER_ID.search(question)
         if offer:
