@@ -7,7 +7,6 @@ import httpx
 import pytest
 
 from app.config import Settings as AppSettings
-from app.main import create_app
 from tests.provider_mock.helpers import run_concurrently
 from tests.support.app_server import CSRF, LiveServer, UserClientFactory
 from tests.support.trips import create_trip, trip_body
@@ -57,7 +56,7 @@ def test_trip_survives_app_restart(
 
     # A second app instance: new process state, new engine, same database.
     with (
-        LiveServer(create_app(app_settings)) as restarted,
+        LiveServer(app_settings) as restarted,
         httpx.Client(base_url=f"{restarted.url}/api", headers=CSRF) as client,
     ):
         client.post("/auth/login", json={"user_id": user_ids["ana"]}).raise_for_status()

@@ -14,7 +14,6 @@ import pytest
 from app.assistant import mcp_server
 from app.assistant.llm.base import LLMError, Message, Reply, ToolCall, ToolSpec, Usage
 from app.config import Settings as AppSettings
-from app.main import create_app
 from tests.support.app_server import CSRF, ROOT, LiveServer, UserClientFactory
 from tests.support.bookings import Planned, attempts, plan_trip
 
@@ -88,6 +87,26 @@ def test_tool_error_is_reported_not_hidden(
     assert "could not" in body["answer"].lower()
 
 
+def test_a_forged_host_header_does_not_redirect_the_assistant(
+    as_user: UserClientFactory, planned: Planned
+) -> None:
+    """The assistant reaches /mcp at a configured address, never one derived from the request:
+    otherwise a caller's Host header would make the server send its MCP requests (with a
+    bearer token) to a host of the caller's choosing."""
+    cai = as_user("cai")
+
+    response = cai.post(
+        f"/trips/{planned.trip_id}/assistant",
+        json={"messages": [{"role": "user", "content": "Find me an activity in Lisbon."}]},
+        headers={"Host": "attacker.invalid"},
+        timeout=30,
+    )
+
+    assert response.status_code == 200, response.text
+    calls = response.json()["tool_calls"]
+    assert calls and all(c["ok"] for c in calls)
+
+
 def test_assistant_cannot_book_or_modify(as_user: UserClientFactory, planned: Planned) -> None:
     ben = as_user("ben")  # an editor: allowed to book in the app, not through the assistant
     version_before = ben.get(f"/trips/{planned.trip_id}").json()["version"]
@@ -140,7 +159,7 @@ class Unavailable:
 
 def scripted_server(app_settings: AppSettings, llm: Any) -> LiveServer:
     settings = app_settings.model_copy(update={"assistant_max_steps": 3})
-    return LiveServer(create_app(settings, llm=llm))
+    return LiveServer(settings, llm)
 
 
 def client_for(url: str, user_id: str) -> httpx.Client:

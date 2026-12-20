@@ -36,7 +36,8 @@ async def ask_assistant(
 ) -> AssistantOut:
     session.close()  # the model can take many seconds; hold no database resources meanwhile
     llm: LLMClient = request.app.state.llm
-    mcp_url = settings.mcp_url or f"{str(request.base_url).rstrip('/')}/mcp/"
+    # Never derived from the request: a forged Host header would pick where the token goes.
+    mcp_url = settings.mcp_url or f"{settings.public_url.rstrip('/')}/mcp/"
     token = tokens.mint(settings, access.user_id)
     history = [Message(t.role, t.content) for t in body.messages]
     try:

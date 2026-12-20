@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     # an assistant's bearer token lives.
     public_url: str = "http://localhost:8000"
     mcp_token_seconds: int = 300
-    mcp_url: str | None = None  # where the assistant reaches /mcp; default: this request's host
+    mcp_url: str | None = None  # where the assistant reaches /mcp; default: public_url + /mcp/
 
     # Assistant: `fake` (deterministic, no key; the default) or `gemini` (needs GEMINI_API_KEY).
     llm_provider: Literal["fake", "gemini"] = "fake"

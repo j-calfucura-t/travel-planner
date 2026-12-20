@@ -13,7 +13,6 @@ import pytest
 
 from app.config import Settings as AppSettings
 from app.events import service
-from app.main import create_app
 from tests.support.app_server import CSRF, LiveServer, UserClientFactory
 from tests.support.bookings import TRAM, Planned, add_item, book_reviewed, db_rows, plan_trip
 from tests.support.sse import END, EventStream
@@ -168,7 +167,7 @@ def quick_server(app_settings: AppSettings) -> Iterator[str]:
             "events_max_stream_seconds": 1.5,
         }
     )
-    with LiveServer(create_app(settings)) as server:
+    with LiveServer(settings) as server:
         yield server.url
 
 

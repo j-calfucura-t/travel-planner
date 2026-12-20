@@ -17,9 +17,9 @@ import pytest
 import uvicorn
 from alembic import command
 from alembic.config import Config
-from fastapi import FastAPI
 from sqlalchemy import create_engine, text
 
+from app.assistant.llm.base import LLMClient
 from app.config import Settings as AppSettings
 from app.main import create_app
 from tests.support.mock_server import APP_TOKEN
@@ -48,11 +48,14 @@ def _free_port() -> int:
 
 
 class LiveServer:
-    """Runs an ASGI app with uvicorn in a background thread."""
+    """Runs the application with uvicorn in a background thread, on a free port that is also
+    its configured public URL (the assistant reaches /mcp there)."""
 
-    def __init__(self, app: FastAPI) -> None:
+    def __init__(self, settings: AppSettings, llm: LLMClient | None = None) -> None:
         self.port = _free_port()
         self.url = f"http://127.0.0.1:{self.port}"
+        self.settings = settings.model_copy(update={"public_url": self.url})
+        app = create_app(self.settings, llm=llm)
         config = uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning")
         self.server = uvicorn.Server(config)
         self.thread = threading.Thread(target=self.server.run, daemon=True)
@@ -98,7 +101,7 @@ def migrated_app_db() -> str:
 
 @pytest.fixture(scope="session")
 def app_url(app_settings: AppSettings, migrated_app_db: str) -> Iterator[str]:
-    with LiveServer(create_app(app_settings)) as server:
+    with LiveServer(app_settings) as server:
         yield server.url
 
 
