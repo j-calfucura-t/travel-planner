@@ -14,22 +14,27 @@ export function App() {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<User>("GET", "/api/auth/me") });
 
+  // Forget the previous user's data, but keep the ["me"] query: this component observes it, and
+  // clearing it from the cache would leave the screen on the old login state.
+  const forgetOtherQueries = () =>
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+
   useEffect(() => {
     // Any 401 (session expired, logged out elsewhere): forget cached data, show log in.
     setUnauthorizedHandler(() => {
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      forgetOtherQueries();
       queryClient.setQueryData(["me"], null);
     });
-  }, [queryClient]);
+  }, [queryClient]); // forgetOtherQueries only uses queryClient
 
   async function loggedIn() {
-    queryClient.clear();
-    await queryClient.invalidateQueries({ queryKey: ["me"] });
+    forgetOtherQueries();
+    await queryClient.refetchQueries({ queryKey: ["me"] });
   }
 
   async function logout() {
     await api("POST", "/api/auth/logout").catch(() => {});
-    queryClient.clear();
+    forgetOtherQueries();
     queryClient.setQueryData(["me"], null);
   }
 
