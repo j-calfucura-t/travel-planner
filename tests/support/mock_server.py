@@ -73,6 +73,8 @@ def control(mock_url: str) -> Iterator[httpx.Client]:
     ) as client:
         client.post("/reset").raise_for_status()
         yield client
+        # Faults outlive the test otherwise, and break later tests that never touch /_control.
+        client.delete("/faults").raise_for_status()
 
 
 ClientFactory = Callable[..., httpx.Client]
