@@ -242,7 +242,7 @@ id in an answer appears in a tool result.
 | Assistant | `mcp` over HTTP, manual tool loop, model behind an interface | Services called directly as tools: not MCP. In-memory transport: skips the real auth boundary | [0015](decisions/0015-assistant-mcp-tool-loop.md) |
 | Frontend | React SPA behind same-origin nginx, types from the app's OpenAPI | Separate origin with CORS: weakens Strict cookies. Hand-written types: drift silently | [0016](decisions/0016-frontend-spa-same-origin.md) |
 | Provider mock | Own process and database, stored faults, commit-then-drop | In-memory: loses bookings on restart. A network proxy: can't commit, then drop the answer | [0001](decisions/0001-provider-mock-design.md)–[0003](decisions/0003-serialize-booking-requests.md) |
-| Money | `Decimal` / `NUMERIC(12,2)`, whole cents, strings in JSON | Floats: sums drift. Integer cents: conversions at every boundary | [0018](decisions/0018-money-decimal-strings-rounding.md) |
+| Money | `Decimal` / `NUMERIC(12,2)`, whole cents, strings in JSON | Floats: sums drift. Integer cents: conversions at every boundary | [0019](decisions/0019-money-with-storable-amount-limit.md) |
 
 ## Failure model
 

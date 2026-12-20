@@ -1,6 +1,6 @@
 # 0018 — Money: Decimal in Python, NUMERIC(12,2) in Postgres, two-decimal strings on the wire
 
-- Status: accepted
+- Status: superseded by 0019
 - Date: 2026-12-20
 
 ## Context

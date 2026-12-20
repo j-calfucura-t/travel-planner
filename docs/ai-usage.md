@@ -43,7 +43,7 @@
   - Every module started as a written plan: responsibilities, invariants and how each is enforced, failure modes, and the named tests that prove each guarantee.
   - Code was written only after I approved the plan.
   - Before any code, I had the AI challenge the overall build plan against the PRD and the contract.
-- **Decisions stayed with me.** The AI drafted 18 ADRs, each with alternatives. I confirmed each
+- **Decisions stayed with me.** The AI drafted 19 ADRs, each with alternatives. I confirmed each
   one before it was saved. Choices between options (for example Node in Docker and locally,
   which screen to finish first, and which ADRs to skip) were mine.
 - **Delegated:** implementation within an approved plan, test code, fixtures, the provider mock,
