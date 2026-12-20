@@ -1,7 +1,7 @@
 export PATH := $(HOME)/.local/bin:$(PATH)
 
 .PHONY: help up down db logs reset lint format type test test-llm check mock migrate revision api \
-	openapi frontend-install frontend-check frontend-dev
+	openapi frontend-install frontend-check frontend-dev smoke-frontend
 
 # Node runs locally when npm is on PATH, otherwise in a node:22 container (ADR 0016).
 # Both use frontend/node_modules (a glibc image, so it also works with a local Linux Node).
@@ -71,6 +71,9 @@ frontend-install: ## Install frontend dependencies from the lockfile
 frontend-check: ## Frontend types (tsc strict), tests (vitest) and build
 	@test -d frontend/node_modules || $(MAKE) frontend-install
 	$(NPM) run check
+
+smoke-frontend: ## Smoke tests through nginx against the compose stack (starts it; stops what it started)
+	bash scripts/smoke-frontend.sh
 
 frontend-dev: ## Vite dev server on :5173 proxying /api to :8000 (needs local Node; run `make api` too)
 	cd frontend && npm install --no-fund --no-audit && npm run dev

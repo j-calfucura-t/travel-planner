@@ -58,5 +58,6 @@ filterwarnings = ["error::sqlalchemy.exc.SAWarning"]
 markers = [
     "integration: needs Postgres (and live servers)",
     "llm: needs a real model API key; excluded by default",
+    "smoke: needs the full docker compose stack running (make smoke-frontend); excluded by default",
 ]
-addopts = "-m 'not llm'"
+addopts = "-m 'not llm and not smoke'"
