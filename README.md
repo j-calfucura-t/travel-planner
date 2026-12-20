@@ -15,5 +15,6 @@ running; `make demo-all` runs them all. The same scenario code runs as an automa
 | Demo | What it shows | Command | PRD |
 |---|---|---|---|
 | Lost response | The provider commits a booking and the connection drops before the answer. The attempt is `unknown` (not failed, not booked) and counted at risk in the budget; the worker reconciles it by client reference to `confirmed`; the provider holds exactly one booking. | `make demo-lost-response` | US-08 |
+| No duplicates | Five simultaneous "Book" requests for one option create one attempt (one 201, the others get the same attempt back) and one provider booking. With the provider busy (429) the attempt is `not_accepted`, nothing booked; the worker retries the identical request with the same Idempotency-Key until it is `confirmed`, still one booking. | `make demo-no-duplicates` | US-08 |
 
 Each run creates a new trip; `make reset` empties the compose databases.
