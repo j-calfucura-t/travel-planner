@@ -21,7 +21,5 @@ One file per decision, numbered, never rewritten once accepted (supersede instea
 | 0014 | [Status updates: trip_events outbox, commit-ordered per trip, streamed as SSE hints](0014-trip-events-outbox-sse.md) | accepted | Event per change in the same transaction; per-trip lock taken last for commit order; polled SSE with ready/Last-Event-ID resume, revoked, bounded lifetime |
 | 0015 | [Assistant: read-only MCP tools over HTTP, a manual tool loop, the model behind an interface](0015-assistant-mcp-tool-loop.md) | accepted | `mcp` + `google-genai`; 5 read-only tools at /mcp with short-lived bearer token and shared authorize(); manual step-capped loop; `fake` model by default |
 | 0016 | [Frontend: thin React SPA behind a same-origin nginx proxy, types from the app's OpenAPI](0016-frontend-spa-same-origin.md) | accepted | Vite+React+TS+TanStack Query, hash router; nginx proxies /api same-origin (SSE unbuffered); server state only, refetch on events; types from app OpenAPI with snapshot test; Node local or in node:22 |
-
-## Expected ADRs (from docs/plan.md — create as each is implemented)
-- Modular monolith + separate provider mock process
-- Money: Decimal, NUMERIC(12,2), rounding rule
+| 0017 | [Modular monolith, with the provider mock as a separate process](0017-modular-monolith-separate-provider-mock.md) | accepted | One `app/` package, module per area; api + worker from one image on one Postgres; mock is its own process and DB, reached only over HTTP via `app/providers/` |
+| 0018 | [Money: Decimal, NUMERIC(12,2), two-decimal strings on the wire](0018-money-decimal-strings-rounding.md) | accepted | Never float; contract-shaped strings at every edge, `:.2f` out; whole cents so sums are exact; only the budget percentage rounds, half-up |

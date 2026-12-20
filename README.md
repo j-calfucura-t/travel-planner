@@ -15,7 +15,7 @@ once its file is written and hashed. A stale edit is refused with the current st
   `google-genai`; React + TypeScript + TanStack Query behind nginx. Everything runs with
   `docker compose`.
 - **Architecture (shape, flows, decisions and alternatives, failure model):** [docs/architecture.md](docs/architecture.md).
-- **Decisions:** [docs/decisions/](docs/decisions/README.md) (16 ADRs).
+- **Decisions:** [docs/decisions/](docs/decisions/README.md) (18 ADRs).
 - **Assumptions and contract ambiguities:** [docs/assumptions.md](docs/assumptions.md).
 - **How AI was used, and the development harness:** [docs/ai-usage.md](docs/ai-usage.md).
 

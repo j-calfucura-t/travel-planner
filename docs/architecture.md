@@ -227,7 +227,7 @@ id in an answer appears in a tool result.
 
 | Decision | Chosen | Main alternatives rejected, and why | ADR |
 |---|---|---|---|
-| Shape | Modular monolith + separate mock | Microservices: the guarantees need single transactions | — (this document) |
+| Shape | Modular monolith + separate mock | Microservices: the guarantees need single transactions | [0017](decisions/0017-modular-monolith-separate-provider-mock.md) |
 | Persistence | Sync SQLAlchemy 2 + psycopg 3 | Async everywhere: new failure modes (lazy loads, missed awaits) for no measured need | [0004](decisions/0004-sync-sqlalchemy.md) |
 | Concurrent edits | One trip `version`, conditional UPDATE, 409 with current state | Per-item versions: two valid edits can combine into an invalid trip. Locks: abandoned tabs block everyone. Last write wins: loses edits | [0005](decisions/0005-single-trip-version.md) |
 | Sessions | Signed HttpOnly SameSite=Strict cookie + CSRF header | Bearer in localStorage: SSE and download links can't send it, and XSS could read it | [0006](decisions/0006-cookie-session-csrf.md) |
@@ -242,7 +242,7 @@ id in an answer appears in a tool result.
 | Assistant | `mcp` over HTTP, manual tool loop, model behind an interface | Services called directly as tools: not MCP. In-memory transport: skips the real auth boundary | [0015](decisions/0015-assistant-mcp-tool-loop.md) |
 | Frontend | React SPA behind same-origin nginx, types from the app's OpenAPI | Separate origin with CORS: weakens Strict cookies. Hand-written types: drift silently | [0016](decisions/0016-frontend-spa-same-origin.md) |
 | Provider mock | Own process and database, stored faults, commit-then-drop | In-memory: loses bookings on restart. A network proxy: can't commit, then drop the answer | [0001](decisions/0001-provider-mock-design.md)–[0003](decisions/0003-serialize-booking-requests.md) |
-| Money | `Decimal` / `NUMERIC(12,2)`, whole cents, strings in JSON | Floats: sums drift. Integer cents: conversions at every boundary | — (this document) |
+| Money | `Decimal` / `NUMERIC(12,2)`, whole cents, strings in JSON | Floats: sums drift. Integer cents: conversions at every boundary | [0018](decisions/0018-money-decimal-strings-rounding.md) |
 
 ## Failure model
 
