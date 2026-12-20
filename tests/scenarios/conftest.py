@@ -29,7 +29,7 @@ class InProcessEnv(Env):
         provider: ProviderClient,
         settings: AppSettings,
     ) -> None:
-        super().__init__(api_url, control)
+        super().__init__(f"{api_url}/api", control, f"{api_url}/mcp/")
         self.sessions, self.provider, self.settings = sessions, provider, settings
 
     def settle(self, done: Callable[[], bool], timeout: float = 30) -> bool:
@@ -48,9 +48,7 @@ def scenario_env(
 ) -> Iterator[InProcessEnv]:
     engine = make_engine(APP_TEST_DATABASE_URL)
     with make_provider_client(app_settings) as provider:
-        env = InProcessEnv(
-            f"{app_url}/api", control, make_session_factory(engine), provider, app_settings
-        )
+        env = InProcessEnv(app_url, control, make_session_factory(engine), provider, app_settings)
         yield env
         env.close()
     engine.dispose()

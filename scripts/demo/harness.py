@@ -70,9 +70,10 @@ class Report:
 class Env:
     """How a scenario reaches the system. Subclasses say how background work happens."""
 
-    def __init__(self, api_url: str, control: httpx.Client) -> None:
+    def __init__(self, api_url: str, control: httpx.Client, mcp_url: str) -> None:
         self.api_url = api_url.rstrip("/")
         self.control = control
+        self.mcp_url = mcp_url  # the API's MCP endpoint (nginx does not expose it)
         self._clients: list[httpx.Client] = []
         self.user_ids = {
             u["handle"]: u["id"] for u in httpx.get(f"{self.api_url}/auth/users").json()
@@ -165,8 +166,9 @@ def main(title: str, scenario: Scenario) -> None:
     api = os.environ.get("DEMO_API_URL", "http://localhost:8080/api")
     control_url = os.environ.get("DEMO_CONTROL_URL", "http://localhost:4010/_control")
     token = os.environ.get("DEMO_CONTROL_TOKEN", "control-demo-token")
+    mcp = os.environ.get("DEMO_MCP_URL", "http://localhost:8000/mcp/")
     with httpx.Client(base_url=control_url, headers={"X-Control-Token": token}, timeout=30) as ctl:
-        env = ComposeEnv(api, ctl)
+        env = ComposeEnv(api, ctl, mcp)
         report = Report(title)
         try:
             scenario(env, report)
