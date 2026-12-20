@@ -84,6 +84,29 @@ test("invalid input shows the server's field errors and never claims the trip wa
   expect(screen.queryByText(/created/i)).toBeNull();
 });
 
+test("a destination-level date error is shown on the end date, the field it is about", async () => {
+  mockFetch({
+    "GET /api/trips": [],
+    // The server checks the date order on the destination as a whole (loc "destinations.0").
+    "POST /api/trips": json(422, {
+      error: {
+        code: "VALIDATION_FAILED",
+        message: "Some fields are invalid.",
+        fields: [{ loc: "destinations.0", msg: "The end date must be on or after the start date." }],
+      },
+      request_id: "req-1",
+    }),
+  });
+  renderWithQuery(<TripsScreen onOpen={() => {}} />);
+
+  await fillValidTrip();
+  await userEvent.click(screen.getByRole("button", { name: "Create trip" }));
+
+  await screen.findByText("The end date must be on or after the start date.");
+  expect(screen.getByLabelText("Destination 1 to").getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByLabelText("Destination 1 from").getAttribute("aria-invalid")).toBeNull();
+});
+
 test("a failed list says so instead of showing an empty list", async () => {
   mockFetch({ "GET /api/trips": apiError(503, "NOT_READY", "Database unreachable.") });
   renderWithQuery(<TripsScreen onOpen={() => {}} />);

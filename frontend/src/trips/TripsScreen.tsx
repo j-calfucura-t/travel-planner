@@ -99,14 +99,15 @@ function CreateTripForm({ onCreated }: { onCreated: (tripId: string) => void }) 
               type="date"
               value={d.starts_on}
               onChange={(v) => setDestination(i, { starts_on: v })}
-              error={errors[`destinations.${i}.starts_on`] ?? errors[`destinations.${i}`]}
+              error={errors[`destinations.${i}.starts_on`]}
             />
             <Field
               label={`Destination ${i + 1} to`}
               type="date"
               value={d.ends_on}
               onChange={(v) => setDestination(i, { ends_on: v })}
-              error={errors[`destinations.${i}.ends_on`]}
+              // A whole-destination error is the date-order check: it is about the end date.
+              error={errors[`destinations.${i}.ends_on`] ?? errors[`destinations.${i}`]}
             />
             {destinations.length > 1 && (
               <button
