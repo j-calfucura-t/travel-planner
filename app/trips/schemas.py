@@ -33,7 +33,7 @@ class DestinationIn(Strict):
     @model_validator(mode="after")
     def _dates(self) -> Self:
         if self.ends_on < self.starts_on:
-            raise ValueError("ends_on must be on or after starts_on")
+            raise ValueError("The end date must be on or after the start date.")
         return self
 
 

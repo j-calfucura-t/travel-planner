@@ -27,7 +27,7 @@ from app.bookings import api as bookings_api
 from app.config import Settings
 from app.db import make_engine, make_session_factory
 from app.documents import api as documents_api
-from app.errors import AppError, error_response
+from app.errors import AppError, error_response, plain_message
 from app.events import api as events_api
 from app.itinerary import api as itinerary_api
 from app.providers.deps import make_provider_client
@@ -101,7 +101,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         fields = [
-            {"loc": ".".join(str(p) for p in e["loc"] if p != "body"), "msg": e["msg"]}
+            {"loc": ".".join(str(p) for p in e["loc"] if p != "body"), "msg": plain_message(e)}
             for e in exc.errors()
         ]
         return error_response(

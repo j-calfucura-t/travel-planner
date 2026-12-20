@@ -104,6 +104,34 @@ def test_invalid_input_returns_actionable_422_and_saves_nothing(
     assert client.get("/trips").json() == []
 
 
+@pytest.mark.parametrize(
+    ("overrides", "expected"),
+    [
+        ({"budget": "-5"}, "amount in USD with two decimals"),
+        ({"budget": "2500"}, "amount in USD with two decimals"),
+        (
+            {
+                "destinations": [
+                    {"name": "Lisbon", "starts_on": "2030-06-13", "ends_on": "2030-06-10"}
+                ]
+            },
+            "end date must be on or after the start date",
+        ),
+    ],
+    ids=["negative budget", "budget without cents", "dates reversed"],
+)
+def test_validation_messages_are_plain_language(
+    as_user: UserClientFactory, overrides: dict[str, Any], expected: str
+) -> None:
+    """US-01: feedback a user can act on, not validator internals (regexes, "Value error,")."""
+    response = as_user("ana").post("/trips", json=trip_body(**overrides))
+
+    assert response.status_code == 422, response.text
+    messages = [f["msg"] for f in response.json()["error"]["fields"]]
+    assert any(expected in m for m in messages), messages
+    assert not any("pattern" in m or "^" in m or "Value error" in m for m in messages), messages
+
+
 def test_list_shows_only_my_trips(as_user: UserClientFactory) -> None:
     anas = create_trip(as_user("ana"), name="Ana's trip")
     bens = create_trip(as_user("ben"), name="Ben's trip")
