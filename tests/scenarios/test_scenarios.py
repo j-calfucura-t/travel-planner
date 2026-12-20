@@ -2,7 +2,14 @@
 
 import pytest
 
-from scripts.demo import edit_conflict, lost_response, no_duplicates, permissions, price_change
+from scripts.demo import (
+    edit_conflict,
+    lost_response,
+    no_duplicates,
+    permissions,
+    price_change,
+    supplier_down,
+)
 from tests.scenarios.conftest import RunScenario
 
 pytestmark = pytest.mark.integration
@@ -38,4 +45,11 @@ def test_a_stale_save_is_refused_with_current_state_and_nothing_is_lost(
 
 def test_viewer_and_outsider_get_exactly_their_access(run_scenario: RunScenario) -> None:
     report = run_scenario(permissions.TITLE, permissions.run)
+    assert report.ok, report.summary()
+
+
+def test_a_failing_supplier_gives_partial_results_and_a_down_provider_says_so(
+    run_scenario: RunScenario,
+) -> None:
+    report = run_scenario(supplier_down.TITLE, supplier_down.run)
     assert report.ok, report.summary()
