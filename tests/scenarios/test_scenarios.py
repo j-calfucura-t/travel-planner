@@ -2,7 +2,7 @@
 
 import pytest
 
-from scripts.demo import lost_response, no_duplicates, price_change
+from scripts.demo import edit_conflict, lost_response, no_duplicates, price_change
 from tests.scenarios.conftest import RunScenario
 
 pytestmark = pytest.mark.integration
@@ -26,4 +26,11 @@ def test_changed_terms_need_confirmation_and_booked_price_is_kept(
     run_scenario: RunScenario,
 ) -> None:
     report = run_scenario(price_change.TITLE, price_change.run)
+    assert report.ok, report.summary()
+
+
+def test_a_stale_save_is_refused_with_current_state_and_nothing_is_lost(
+    run_scenario: RunScenario,
+) -> None:
+    report = run_scenario(edit_conflict.TITLE, edit_conflict.run)
     assert report.ok, report.summary()
