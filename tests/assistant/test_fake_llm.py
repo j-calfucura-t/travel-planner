@@ -3,6 +3,7 @@ question that happens to contain a write word ("unbooked") must still be answere
 README walkthrough asks one."""
 
 import asyncio
+import json
 
 import pytest
 
@@ -44,3 +45,34 @@ def test_write_requests_are_refused(question: str) -> None:
 )
 def test_read_questions_containing_write_words_are_answered(question: str) -> None:
     assert first_reply_text(question) != REFUSAL
+
+
+def test_itinerary_answer_has_no_doubled_punctuation() -> None:
+    # Issue messages are full sentences (app/itinerary); the answer must not add ".;" or "..".
+    plan = {
+        "items": [{}, {}],
+        "budget": {
+            "currency": "USD",
+            "worst_case": "209.98",
+            "budget": "2500.00",
+            "confirmed": "50.00",
+        },
+        "issues": [
+            {"message": "No stay in Lisbon for the nights of 2030-06-10, 2030-06-11."},
+            {"message": "No transport to Lisbon (from Madrid)."},
+        ],
+    }
+    messages = [
+        Message("user", "What is still unbooked and how much budget is left?"),
+        Message("tool", "{}", tool_name="get_trip"),
+        Message("tool", json.dumps(plan), tool_name="get_itinerary_and_budget"),
+    ]
+
+    answer = asyncio.run(FakeLLM().generate(SYSTEM, messages, [])).text
+
+    assert answer is not None
+    assert ".;" not in answer and ".." not in answer
+    assert answer.endswith(
+        "Open issues: No stay in Lisbon for the nights of 2030-06-10, 2030-06-11. "
+        "No transport to Lisbon (from Madrid)."
+    )

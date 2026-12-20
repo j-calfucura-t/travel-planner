@@ -85,11 +85,14 @@ def _offer_answer(offer_id: str, result: Message) -> str:
 def _itinerary_answer(plan: dict[str, Any]) -> str:
     budget = plan["budget"]  # amounts are strings, all in budget["currency"]
     currency = budget["currency"]
-    issues = "; ".join(i["message"] for i in plan["issues"]) or "none"
+    # Issue messages are sentences already; join them as such ("none." when there are none).
+    issues = " ".join(
+        m if m.endswith(".") else f"{m}." for m in (i["message"] for i in plan["issues"])
+    )
     return (
         f"Your itinerary has {len(plan['items'])} items. Worst-case cost "
         f"{budget['worst_case']} {currency} against a budget of {budget['budget']} {currency} "
-        f"(confirmed {budget['confirmed']} {currency}). Open issues: {issues}."
+        f"(confirmed {budget['confirmed']} {currency}). Open issues: {issues or 'none.'}"
     )
 
 
