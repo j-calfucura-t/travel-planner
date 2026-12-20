@@ -89,3 +89,11 @@ def test_dev_login_disabled_returns_404(app_settings: AppSettings) -> None:
     client = TestClient(app)  # no lifespan: routing only
     response = client.post("/api/auth/login", json={"user_id": "x"}, headers=CSRF)
     assert response.status_code == 404
+
+
+def test_user_list_is_not_served_when_dev_login_is_disabled(app_settings: AppSettings) -> None:
+    """The list exists for the "log in as" picker; without dev login it would only disclose
+    every user to anonymous callers (security review F1)."""
+    app = create_app(app_settings.model_copy(update={"dev_login_enabled": False}))
+    client = TestClient(app)  # no lifespan: routing only
+    assert client.get("/api/auth/users").status_code == 404

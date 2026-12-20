@@ -13,7 +13,9 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 dev_login_router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-@router.get("/users")
+# Only with dev login: otherwise it would disclose every user to anonymous callers. A real
+# deployment finds people to add through its identity provider instead.
+@dev_login_router.get("/users")
 def list_users(session: SessionDep) -> list[UserOut]:
     """Test identities, for the login picker and for adding trip members."""
     users = session.scalars(select(User).order_by(User.handle))
