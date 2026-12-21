@@ -1,0 +1,10 @@
+{"version": 2, "width": 150, "height": 48, "timestamp": 1797886254, "env": {"SHELL": "/bin/bash", "TERM": null}, "title": "travel-planner demo: supplier-down"}
+[0.006099, "o", "$ make demo-supplier-down\r\n"]
+[0.141426, "o", "\r\n== Supplier down: partial results name the failing supplier; a down provider says so ==\r\n"]
+[0.323901, "o", "[1] ana searches Lisbon hotels, all suppliers healthy\r\n    expected: complete, no warnings, results from at least two suppliers\r\n    observed: complete, warnings [], 3 results from ['supplier-a', 'supplier-c']\r\n    OK\r\n"]
+[0.352668, "o", "[2] supplier supplier-a fails; ana searches again\r\n    expected: partial, warning 'supplier-a PROVIDER_UNAVAILABLE', results from ['supplier-c'] still shown, none from supplier-a\r\n    observed: partial, warnings ['supplier-a PROVIDER_UNAVAILABLE'], results from ['supplier-c']\r\n    OK\r\n"]
+[2.39394, "o", "[3] supplier supplier-c is too slow (5 s, past the provider's 2 s budget); ana searches\r\n    expected: partial, warning 'supplier-c PROVIDER_TIMEOUT', the other suppliers' results shown\r\n    observed: partial, warnings ['supplier-c PROVIDER_TIMEOUT'], results from ['supplier-a']\r\n    OK\r\n"]
+[2.450644, "o", "[4] the provider rate-limits searches (429, Retry-After 7); ana searches\r\n    expected: failed, RATE_LIMITED, retry_after 7, no results (not 'no options found')\r\n    observed: failed, RATE_LIMITED, retry_after 7, 0 results\r\n    OK\r\n"]
+[2.486723, "o", "[5] the provider is down (503); ana searches\r\n    expected: failed, PROVIDER_UNAVAILABLE, no provider search time, no results\r\n    observed: failed, PROVIDER_UNAVAILABLE, searched_at None, 0 results\r\n    OK\r\n"]
+[2.515275, "o", "[6] the faults clear; ana searches again\r\n    expected: complete, no warnings, results from all of ['supplier-a', 'supplier-c'] again\r\n    observed: complete, warnings [], results from ['supplier-a', 'supplier-c']\r\n    OK\r\n"]
+[2.520222, "o", "\r\nPASS: Supplier down: partial results name the failing supplier; a down provider says so (6 steps)\r\n"]

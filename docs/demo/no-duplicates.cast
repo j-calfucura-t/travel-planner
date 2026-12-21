@@ -1,0 +1,12 @@
+{"version": 2, "width": 150, "height": 48, "timestamp": 1797886246, "env": {"SHELL": "/bin/bash", "TERM": null}, "title": "travel-planner demo: no-duplicates"}
+[0.006072, "o", "$ make demo-no-duplicates\r\n"]
+[0.136562, "o", "\r\n== No duplicates: simultaneous clicks and provider retries make one booking ==\r\n"]
+[0.334853, "o", "    · trip edd020f3-470a-4747-b770-fbaea07864d0: ben (editor) added htl-lis-central-p2 and act-lis-tram-p2\r\n"]
+[0.46136, "o", "[1] 5 simultaneous 'Book' requests for the hotel (ana and ben, same terms)\r\n    expected: one 201 (created) and the rest 200, all naming the same attempt\r\n    observed: codes [200, 200, 200, 200, 201], 1 distinct attempt id(s)\r\n    OK\r\n"]
+[0.468462, "o", "[2] booking attempts recorded for the hotel\r\n    expected: exactly 1\r\n    observed: 1\r\n    OK\r\n"]
+[0.471136, "o", "[3] provider side (via /_control): bookings for that client reference\r\n    expected: exactly 1\r\n    observed: 1\r\n    OK\r\n"]
+[0.523471, "o", "[4] ben books the tram tour while the provider answers 429 (busy)\r\n    expected: status `not_accepted`: nothing booked yet, retried automatically\r\n    observed: HTTP 201, status `not_accepted`: The provider was busy and did not take the request. Nothing is booked yet.\r\n    OK\r\n"]
+[0.529931, "o", "[5] provider side right after the 429\r\n    expected: 0 bookings for this reference\r\n    observed: 0\r\n    OK\r\n"]
+[3.649046, "o", "[6] the worker retries the identical request (same Idempotency-Key and body)\r\n    expected: status `confirmed`\r\n    observed: status `confirmed`\r\n    OK\r\n"]
+[3.653866, "o", "[7] provider side and history after the retry\r\n    expected: exactly 1 booking; requesting → not_accepted → confirmed\r\n    observed: 1 booking(s); requesting → not_accepted → confirmed\r\n    OK\r\n"]
+[3.662838, "o", "\r\nPASS: No duplicates: simultaneous clicks and provider retries make one booking (7 steps)\r\n"]

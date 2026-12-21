@@ -1,0 +1,12 @@
+{"version": 2, "width": 150, "height": 48, "timestamp": 1797886250, "env": {"SHELL": "/bin/bash", "TERM": null}, "title": "travel-planner demo: price-change"}
+[0.004218, "o", "$ make demo-price-change\r\n"]
+[0.13254, "o", "\r\n== Price change: new terms need confirmation; the booked price is kept ==\r\n"]
+[0.444214, "o", "    · trip f6a10438-3abf-4e4d-81e2-fb118bbf5d49: ben added htl-lis-central-p2 quoted at 420.00 and act-lis-tram-p2\r\n"]
+[0.49414, "o", "[1] the provider raises the hotel to 465.00; ben opens the booking review\r\n    expected: price change flagged: quoted 420.00, now 465.00, confirmation needed\r\n    observed: changes ['price'], quoted 420.00, now 465.00, needs_confirmation=True\r\n    OK\r\n"]
+[0.562145, "o", "[2] ben books at the old terms anyway (stale revision and price)\r\n    expected: `rejected_changed`: nothing booked\r\n    observed: `rejected_changed`: The price or terms changed before booking. Nothing was booked.\r\n    OK\r\n"]
+[0.575716, "o", "[3] provider side for that attempt\r\n    expected: 0 bookings\r\n    observed: 0\r\n    OK\r\n"]
+[0.649872, "o", "[4] ben confirms the new terms (465.00) and books\r\n    expected: `confirmed`, booked price 465.00, the accepted offer kept with it\r\n    observed: `confirmed`, booked price 465.00, accepted offer price 465.00\r\n    OK\r\n"]
+[0.688972, "o", "[5] later the provider's price moves to 510.00\r\n    expected: the booking and the budget still say 465.00 confirmed\r\n    observed: booking 465.00, budget confirmed 465.00\r\n    OK\r\n"]
+[0.718223, "o", "[6] the tram tour becomes unavailable; ben opens its review\r\n    expected: not bookable, availability change flagged\r\n    observed: bookable=False, changes ['availability']\r\n    OK\r\n"]
+[0.754151, "o", "[7] ben tries to book it anyway (bypassing the UI)\r\n    expected: `rejected_unavailable`: never presented as booked\r\n    observed: `rejected_unavailable`: This option is no longer available. Nothing was booked.\r\n    OK\r\n"]
+[0.759061, "o", "\r\nPASS: Price change: new terms need confirmation; the booked price is kept (7 steps)\r\n"]

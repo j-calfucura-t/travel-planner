@@ -211,7 +211,8 @@ running; `make demo-all` runs them all. The same scenario code runs as an automa
 | Supplier down | One supplier fails: the search is `partial`, a warning names that supplier and the other suppliers' results are still shown; a supplier past the provider's time budget is reported the same way (`PROVIDER_TIMEOUT`). When the whole provider is rate-limited or down, the search is `failed` with the reason (and `retry_after` for 429), never an empty "no options" list. Once the faults clear, the search is complete again. | `make demo-supplier-down` | US-03 |
 | Document recovery | With the worker stopped, a requested document stays `queued` (download 409 `DOCUMENT_NOT_READY`) and asking again returns the same document. When the worker is back it becomes `ready` and the download matches the recorded sha256. A file damaged on disk afterwards is refused (409 `DOCUMENT_DAMAGED`), the document is marked `failed` with the reason, and asking again generates a new, intact one. The stack run stops and restarts the `worker` container and changes the file inside it. A worker killed mid-generation is covered by the crash tests in `tests/documents/test_generation.py` (`test_crash_before_publish_leaves_no_ready_document`, `test_crash_after_publish_before_commit_is_not_ready_then_retried`), not by this demo. | `make demo-document-recovery` | US-09, US-10 |
 
-Each run creates a new trip; `make reset` empties the compose databases.
+Each run creates a new trip; `make reset` empties the compose databases. Terminal recordings
+of all seven runs are in [docs/demo/](docs/demo/README.md) (`asciinema play docs/demo/<name>.cast`).
 
 ## Guarantees and where they are proven
 

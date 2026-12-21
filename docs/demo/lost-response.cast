@@ -1,0 +1,13 @@
+{"version": 2, "width": 150, "height": 48, "timestamp": 1797886242, "env": {"SHELL": "/bin/bash", "TERM": null}, "title": "travel-planner demo: lost-response"}
+[0.005297, "o", "$ make demo-lost-response\r\n"]
+[0.135093, "o", "\r\n== Lost response: the provider booked it but the answer never arrived ==\r\n"]
+[0.341639, "o", "    · trip 3c3cfd9f-3c3d-4416-b468-14b9ebe8b7e3: ben (editor) added hotel htl-lis-central-p2\r\n"]
+[0.459145, "o", "[1] ben books the hotel; the provider commits it, then drops the connection\r\n    expected: HTTP 201, attempt status `unknown` (neither failed nor booked)\r\n    observed: HTTP 201, status `unknown`"]
+[0.459805, "o", "\r\n    OK\r\n[2] what the attempt tells the user\r\n    expected: says we do not know yet whether it was booked\r\n    observed: We did not get an answer, so we do not know yet whether it was booked. It is neither booked nor failed until we check.\r\n    OK\r\n"]
+[0.466392, "o", "[3] provider side (via /_control): bookings for this client reference\r\n    expected: exactly 1 (it really was booked)\r\n    observed: 1\r\n    OK\r\n"]
+[0.485586, "o", "[4] budget while the outcome is unknown\r\n    expected: at risk 420.00, confirmed 0.00\r\n    observed: at risk 420.00, confirmed 0.00\r\n    OK\r\n"]
+[3.605937, "o", "[5] the worker reconciles by looking the reference up (no user action)\r\n    expected: status `confirmed`\r\n    observed: status `confirmed`\r\n    OK\r\n"]
+[3.611912, "o", "[6] provider side after reconciliation\r\n    expected: still exactly 1 booking, and it is the one the app recorded\r\n    observed: 1 booking(s); app records bk-01a890d22e594759adca\r\n    OK\r\n[7] the attempt's history (append-only)\r\n"]
+[3.612102, "o", "    expected: requesting → unknown → confirmed\r\n    observed: requesting → unknown → confirmed\r\n    OK\r\n"]
+[3.632714, "o", "[8] budget after reconciliation\r\n    expected: confirmed 420.00, at risk 0.00\r\n    observed: confirmed 420.00, at risk 0.00\r\n    OK\r\n"]
+[3.639899, "o", "\r\nPASS: Lost response: the provider booked it but the answer never arrived (8 steps)\r\n"]

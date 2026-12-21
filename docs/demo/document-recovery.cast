@@ -1,0 +1,12 @@
+{"version": 2, "width": 150, "height": 48, "timestamp": 1797886384, "env": {"SHELL": "/bin/bash", "TERM": null}, "title": "travel-planner demo: document-recovery"}
+[0.002828, "o", "$ make demo-document-recovery\r\n"]
+[0.131241, "o", "\r\n== Document recovery: ready only when the file is; a damaged file is never served ==\r\n"]
+[0.812355, "o", "[1] the worker is stopped; ben asks for the trip document\r\n    expected: 202, queued\r\n    observed: 202, queued\r\n    OK\r\n"]
+[6.07011, "o", "[2] a while later (up to 5 s), ben checks it and tries to download it\r\n    expected: still queued, 0 attempts, no download link; download 409 DOCUMENT_NOT_READY\r\n    observed: queued, 0 attempts, link None; download 409 DOCUMENT_NOT_READY\r\n    OK\r\n"]
+[6.128557, "o", "[3] ben asks again while it waits\r\n    expected: 200 with the same document (not a second one)\r\n    observed: 200, same document, 1 document(s) listed\r\n    OK\r\n"]
+[9.313282, "o", "[4] the worker comes back\r\n    expected: the same document becomes ready, with its hash and size\r\n    observed: ready (settled: True), sha256 5b035e5be66c…, 2248 bytes\r\n    OK\r\n"]
+[9.331748, "o", "[5] ben downloads it\r\n    expected: 200, the bytes hash to the recorded sha256\r\n    observed: 200, 2248 bytes, hash matches\r\n    OK\r\n"]
+[9.525483, "o", "    · disk fault: a byte was appended to 9c0c6b29-d8b5-487e-8d8b-43956635cef2.1.html behind the app's back\r\n"]
+[9.562927, "o", "[6] ben downloads it again\r\n    expected: 409 DOCUMENT_DAMAGED; the document is now failed with the reason, no download link\r\n    observed: 409 DOCUMENT_DAMAGED; failed, link None, error: File integrity check failed: the file does not match the hash recorded when it was published. Generate the document again.\r\n    OK\r\n"]
+[10.195897, "o", "[7] ben asks for the document again\r\n    expected: 202 with a new document that becomes ready and downloads intact; the damaged one stays listed as failed\r\n    observed: 202, new document ready, download 200 hash matches; old one failed\r\n    OK\r\n"]
+[10.20474, "o", "\r\nPASS: Document recovery: ready only when the file is; a damaged file is never served (7 steps)\r\n"]

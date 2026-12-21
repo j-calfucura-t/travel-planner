@@ -1,0 +1,11 @@
+{"version": 2, "width": 150, "height": 48, "timestamp": 1797886251, "env": {"SHELL": "/bin/bash", "TERM": null}, "title": "travel-planner demo: edit-conflict"}
+[0.003497, "o", "$ make demo-edit-conflict\r\n"]
+[0.136518, "o", "\r\n== Edit conflict: a stale save is refused with the current state; nothing is lost ==\r\n"]
+[0.360244, "o", "[1] ana (organizer) and ben (editor) open the plan\r\n    expected: both see the same version\r\n    observed: ana v1, ben v1\r\n    OK\r\n"]
+[0.399141, "o", "[2] ben adds the hotel (expected_version 1)\r\n    expected: 201, version 2\r\n    observed: 201, version 2\r\n    OK\r\n"]
+[0.437459, "o", "[3] ana adds the tram tour, still based on version 1\r\n    expected: 409 VERSION_CONFLICT with the current plan (version 2, ben's hotel in it)\r\n    observed: 409 VERSION_CONFLICT, current version 2, items ['Three-night central hotel stay']\r\n    OK\r\n    · the message ana sees: Someone else saved a change first. Review the current state and reapply yours.\r\n"]
+[0.455518, "o", "[4] the refused save changed nothing\r\n    expected: version 2, only ben's hotel\r\n    observed: version 2, 1 item(s)\r\n    OK\r\n"]
+[0.500406, "o", "[5] ana reapplies her change on version 2\r\n    expected: 201, version 3\r\n    observed: 201, version 3\r\n    OK\r\n"]
+[0.519985, "o", "[6] the plan both now see\r\n    expected: both changes kept: 2 items, version 3\r\n    observed: 2 item(s): ['Three-night central hotel stay', 'Historic tram tour'], version 3\r\n    OK\r\n"]
+[0.540345, "o", "[7] ana edits the budget from a stale screen (version 1)\r\n    expected: 409 with the current trip (version 3, budget unchanged at 2500.00)\r\n    observed: 409, current version 3, budget 2500.00\r\n    OK\r\n"]
+[0.548721, "o", "\r\nPASS: Edit conflict: a stale save is refused with the current state; nothing is lost (7 steps)\r\n"]
