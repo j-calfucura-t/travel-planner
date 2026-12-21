@@ -92,6 +92,7 @@
 | 2026-12-20 | Auth routes | The user list was served to anonymous callers even with "log in as" turned off | security-reviewer | `a8e2a65` |
 | 2026-12-20 | Settings validation | The app accepted the published demo session secret outside a demo; and a refused startup echoed every setting's value (the tail of a real key showed up while testing the fix) | security-reviewer; then running the fix against the compose image | `d62895c` |
 | 2026-12-20 | Test fixture for `/_control` | Reset the mock only on setup, so an injected fault leaked into later tests (25 errors when two folders ran together; `make check` hid it) | Running affected folders on their own while fixing the above | `de86635` |
+| 2026-12-21 | Demo harness disk-fault helper | It damaged "the first file whose sha256 matches". Rendering is deterministic, so an older document with the same bytes (same trip name and version) was damaged instead of the demo's own, and `demo-document-recovery` failed on a second run against the same stack | Re-running the demos to record them with asciinema | Target `<document_id>.*` and check the hash; `test_damage_file_targets_the_named_document_even_when_another_has_the_same_bytes` |
 
 ## Limitations
 

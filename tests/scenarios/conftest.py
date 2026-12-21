@@ -51,8 +51,8 @@ class InProcessEnv(Env):
     def start_worker(self) -> None:
         self.worker_running = True
 
-    def damage_document(self, sha256: str) -> str:
-        return damage_file(Path(self.settings.documents_dir), sha256)
+    def damage_document(self, document_id: str, sha256: str) -> str:
+        return damage_file(Path(self.settings.documents_dir), document_id, sha256)
 
 
 @pytest.fixture

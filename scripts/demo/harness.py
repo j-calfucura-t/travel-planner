@@ -117,9 +117,9 @@ class Env:
     def start_worker(self) -> None:
         raise NotImplementedError
 
-    def damage_document(self, sha256: str) -> str:
-        """Change one byte's worth of the stored document file with this hash, behind the
-        app's back (a disk fault). Returns the file's name."""
+    def damage_document(self, document_id: str, sha256: str) -> str:
+        """Change one byte's worth of this document's stored file, behind the app's back (a
+        disk fault). Returns the file's name."""
         raise NotImplementedError
 
     def close(self) -> None:
@@ -127,24 +127,26 @@ class Env:
             client.close()
 
 
-def damage_file(root: Path, sha256: str) -> str:
-    """Append a byte to the file under `root` whose content has this hash; return its name."""
-    for path in sorted(root.rglob("*")):
+def damage_file(root: Path, document_id: str, sha256: str) -> str:
+    """Append a byte to this document's file under `root` (named `<document_id>.*`, checked
+    against the recorded hash); return its name. Rendering is deterministic, so another
+    document can have the same bytes: the hash alone does not identify the file."""
+    for path in sorted(root.rglob(f"{document_id}.*")):
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == sha256:
             with path.open("ab") as file:
                 file.write(b" ")
             return path.name
-    raise FileNotFoundError(f"no document file with sha256 {sha256} under {root}")
+    raise FileNotFoundError(f"no file for document {document_id} with sha256 {sha256}")
 
 
 # The same function, run inside the worker container (which owns the documents volume).
 _DAMAGE_IN_CONTAINER = (
     "import hashlib, pathlib, sys\n"
-    "for p in sorted(pathlib.Path(sys.argv[1]).rglob('*')):\n"
-    "    if p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == sys.argv[2]:\n"
+    "for p in sorted(pathlib.Path(sys.argv[1]).rglob(sys.argv[2] + '.*')):\n"
+    "    if p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == sys.argv[3]:\n"
     "        p.open('ab').write(b' '); print(p.name); break\n"
     "else:\n"
-    "    sys.exit('no document file with that hash')\n"
+    "    sys.exit('no file for that document with that hash')\n"
 )
 
 
@@ -171,7 +173,7 @@ class ComposeEnv(Env):
     def start_worker(self) -> None:
         self._compose("up", "-d", "--wait", "worker")
 
-    def damage_document(self, sha256: str) -> str:
+    def damage_document(self, document_id: str, sha256: str) -> str:
         return self._compose(
             "exec",
             "-T",
@@ -180,6 +182,7 @@ class ComposeEnv(Env):
             "-c",
             _DAMAGE_IN_CONTAINER,
             "/srv/var/documents",
+            document_id,
             sha256,
         )
 

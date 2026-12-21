@@ -102,7 +102,7 @@ def run(env: Env, report: Report) -> None:
         and len(file.content) == done["size_bytes"],
     )
 
-    name = env.damage_document(done["sha256"])
+    name = env.damage_document(doc_id, done["sha256"])
     report.note(f"disk fault: a byte was appended to {name} behind the app's back")
     damaged = ben.get(f"{base}/{doc_id}/file")
     after = document(doc_id)
