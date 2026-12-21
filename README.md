@@ -1,5 +1,7 @@
 # Travel Planner
 
+[![CI](https://github.com/j-calfucura-t/travel-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/j-calfucura-t/travel-planner/actions/workflows/ci.yml)
+
 A group trip planner built for the take-home in [docs/assignment/](docs/assignment/). Organizers create a trip
 and share it; editors search a simulated travel provider, build the itinerary and book; everyone
 sees the budget, booking outcomes and generated trip documents, and can ask a read-only
@@ -125,6 +127,8 @@ user.
 ```sh
 make check    # ruff lint + format, mypy --strict, pytest (unit + integration), frontend tsc + vitest + build
 ```
+
+[CI](.github/workflows/ci.yml) runs the same checks on every push and pull request, in three jobs: backend (`make lint type test`), frontend (`make frontend-check`), and a full-stack job that follows the quick start (`cp .env.example .env`, `docker compose up`) and then runs `make smoke-frontend` and `make demo-all`. The Gemini evals are not run in CI because they need an API key.
 
 `make check` starts Postgres if needed. Integration tests run against real Postgres, a real mock
 process and a real app server; nothing is mocked inside the app.

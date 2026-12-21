@@ -1,0 +1,76 @@
+# CI: the same commands a reviewer runs from the README, on every push and pull request.
+#   backend  -> make lint type test   (ruff, mypy --strict, pytest against real Postgres)
+#   frontend -> make frontend-check   (tsc, vitest, build)
+#   stack    -> the README quick start (cp .env.example .env; docker compose up), then the
+#               smoke tests through nginx and the seven failure demos against that stack.
+# Model-backed evals (make test-llm) need a Gemini key and are not run here.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, types, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Lint (ruff)
+        run: make lint
+      - name: Types (mypy --strict)
+        run: make type
+      - name: Tests (pytest; starts Postgres with docker compose)
+        run: make test
+      - name: Postgres logs on failure
+        if: failure()
+        run: docker compose logs postgres
+
+  frontend:
+    name: Frontend (types, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install (npm ci)
+        run: make frontend-install
+      - name: Check (tsc, vitest, build)
+        run: make frontend-check
+
+  stack:
+    name: Full stack (quick start, smoke tests, failure demos)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Quick start, as in the README
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait frontend worker
+      - name: Smoke tests through nginx
+        run: make smoke-frontend
+      - name: Failure demos
+        run: make demo-all
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose logs --no-color
